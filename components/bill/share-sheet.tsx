@@ -98,7 +98,7 @@ export function ShareSheet({
         <ul className="mt-5 space-y-4">
           {points.map(([Icon, text]) => (
             <li key={text} className="flex gap-3 text-base">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zone text-brand-text">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center border-2 border-ink">
                 <Icon className="h-[18px] w-[18px]" />
               </span>
               <span className="pt-1.5">{text}</span>

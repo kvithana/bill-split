@@ -7,7 +7,7 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import type { SplitResult } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
 import { Button } from "@/components/ui/button"
-import { fieldClass, PersonAvatar, Sheet } from "./primitives"
+import { PersonAvatar, Sheet, signatureClass } from "./primitives"
 
 /** Tap a person: rename them, make them "you", or (owner) remove them. */
 export function PersonDialog({
@@ -60,10 +60,10 @@ export function PersonDialog({
           if (name.trim() && name.trim() !== person.name) run(onRename(name))
         }}
       >
-        <label htmlFor="person-name" className="text-[15px] font-medium">
+        <label htmlFor="person-name" className="caps text-[13px] font-bold">
           Name
         </label>
-        <div className="mt-2 flex gap-2">
+        <div className="mt-2 flex items-end gap-3">
           <input
             id="person-name"
             value={name}
@@ -73,7 +73,7 @@ export function PersonDialog({
               setName(e.target.value)
               setError(null)
             }}
-            className={fieldClass}
+            className={signatureClass}
           />
           <Button type="submit" variant="secondary" disabled={locked || !name.trim() || name.trim() === person.name}>
             Rename

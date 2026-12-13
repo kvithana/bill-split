@@ -10,14 +10,14 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import { formatCurrency } from "@/lib/money"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { PersonAvatar, Pill, SectionTitle } from "./primitives"
+import { Hand, Line, PersonAvatar, Pill, SectionTitle, Stamp } from "./primitives"
 
 function StatusPill({ entry, payerName }: { entry: SettlementEntry; payerName?: string }) {
   switch (entry.status) {
     case "payer":
-      return <Pill tone="brand">Paid the bill</Pill>
+      return <Pill tone="solid">Paid the bill</Pill>
     case "paid":
-      return <Pill tone="solid">Paid back</Pill>
+      return <Stamp rotate={-5}>Paid back</Stamp>
     case "partly-paid":
       return <Pill tone="danger">Owes {formatCurrency(entry.outstandingInCents)} more</Pill>
     case "overpaid":
@@ -56,23 +56,22 @@ export function SummaryPanel({
   const payer = receipt.people.find((p) => p.id === settlement.payerId)
 
   return (
-    <div className="space-y-8 px-4 pb-10 pt-5">
+    <div className="space-y-7 px-5 pb-8 pt-5">
       {split.unallocated.totalInCents !== 0 && (
-        <section className="rounded-2xl bg-zone p-4" aria-label="Still to claim">
+        <section className="border-2 border-dashed border-ink/40 p-4" aria-label="Still to claim">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 className="font-display text-lg font-semibold">Still to claim</h2>
-            <span className="font-display text-lg font-semibold text-brand-text tabular-nums">{formatCurrency(split.unallocated.totalInCents)}</span>
+            <h2 className="caps text-[13px] font-bold">Still to claim</h2>
+            <span className="text-lg font-bold tabular-nums">{formatCurrency(split.unallocated.totalInCents)}</span>
           </div>
-          <p className="mt-1 text-[15px] text-subtle">Totals below go up as these are claimed. Tap one to split it.</p>
-          <ul className="mt-2 divide-y divide-line/70">
+          <p className="mt-1 text-[13px] text-subtle">Totals below go up as these are claimed. Tap one to split it.</p>
+          <ul className="mt-2">
             {split.unallocated.lines.map((line) => (
               <li key={line.id}>
-                <button type="button" onClick={() => onOpenLine(line.id)} className="flex min-h-11 w-full items-center gap-3 py-2 text-left">
+                <button type="button" onClick={() => onOpenLine(line.id)} className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px]">{line.name}</span>
-                    {line.detail && <span className="block truncate text-sm text-subtle">{line.detail}</span>}
+                    <Line label={<span className="text-[15px] uppercase">{line.name}</span>} value={<span className="text-[15px]">{formatCurrency(line.amountInCents)}</span>} />
+                    {line.detail && <span className="block truncate text-[13px] text-subtle">{line.detail}</span>}
                   </span>
-                  <span className="text-[15px] tabular-nums">{formatCurrency(line.amountInCents)}</span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-subtle" />
                 </button>
               </li>
@@ -96,21 +95,21 @@ export function SummaryPanel({
                     aria-checked={selected}
                     onClick={() => dispatch({ type: "bill.setPayer", personId: selected ? null : p.id })}
                     className={cn(
-                      "flex h-11 items-center gap-2 rounded-full border pl-1 pr-4 text-[15px] transition-colors",
-                      selected ? "border-brand bg-brand text-white" : "border-line bg-page hover:border-subtle/50"
+                      "flex h-11 items-center gap-2 border-2 pl-1 pr-3 text-[15px] transition-colors",
+                      selected ? "border-ink bg-ink text-page" : "border-ink/15 hover:border-ink/40"
                     )}
                   >
-                    <PersonAvatar people={receipt.people} personId={p.id} size="sm" className="h-9 w-9" />
+                    <PersonAvatar people={receipt.people} personId={p.id} size="sm" className="h-8 w-8" />
                     {p.name}
                   </button>
                 )
               })}
-              {receipt.people.length === 0 && <span className="text-[15px] text-subtle">Add people first.</span>}
+              {receipt.people.length === 0 && <span className="text-sm text-subtle">Add people first.</span>}
             </div>
-            {!payer && receipt.people.length > 0 && <p className="mt-2 text-[15px] text-subtle">Pick who paid to track who&apos;s paid them back.</p>}
+            {!payer && receipt.people.length > 0 && <p className="mt-2 text-[13px] text-subtle">Pick who paid to track who&apos;s paid them back.</p>}
           </>
         ) : (
-          <p className="mt-1 text-base">{payer ? `${payer.name} paid. Pay them back your share.` : "Not set yet."}</p>
+          <p className="mt-2 text-[15px]">{payer ? `${payer.name} paid. Pay them back your share.` : "Not set yet."}</p>
         )}
       </section>
 
@@ -119,10 +118,10 @@ export function SummaryPanel({
           What everyone owes
         </SectionTitle>
         {receipt.people.length === 0 ? (
-          <p className="py-6 text-[15px] text-subtle">Nobody has joined yet. Share the bill so people can claim their items.</p>
+          <p className="py-6 text-sm text-subtle">Nobody has joined yet. Share the bill so people can claim their items.</p>
         ) : (
-          <ul className="mt-2 divide-y divide-line border-y border-line">
-            {settlement.entries.map((entry) => {
+          <ul className="mt-2">
+            {settlement.entries.map((entry, index) => {
               const person = split.people.find((p) => p.personId === entry.personId)!
               const isOpen = expanded === entry.personId
               const isMe = entry.personId === meId
@@ -130,43 +129,44 @@ export function SummaryPanel({
               const canMark = entry.status !== "payer" && (entry.shareInCents !== 0 || entry.paidInCents !== 0) && (Boolean(payer) || entry.paidInCents !== 0)
               const isPaid = entry.status === "paid" || entry.status === "partly-paid" || entry.status === "overpaid"
               return (
-                <li key={entry.personId} className="py-1">
+                <li key={entry.personId} className={cn(index > 0 && "border-t-2 border-dotted border-ink/20")}>
                   <button
                     type="button"
                     onClick={() => setExpanded(isOpen ? null : entry.personId)}
                     aria-expanded={isOpen}
                     aria-label={`${entry.name}'s breakdown`}
-                    className="flex min-h-[64px] w-full items-center gap-3 py-2 text-left"
+                    className="flex min-h-[68px] w-full items-center gap-3 py-2.5 text-left"
                   >
                     <PersonAvatar people={receipt.people} personId={entry.personId} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base font-medium">
+                      <span className="block truncate text-[15px] font-semibold uppercase tracking-[0.02em]">
                         {entry.name}
-                        {isMe && <span className="font-normal text-subtle"> (you)</span>}
+                        {isMe && <Hand className="ml-1.5 normal-case">(you)</Hand>}
                       </span>
-                      <span className="mt-0.5 block">
+                      <span className="mt-1 block">
                         <StatusPill entry={entry} payerName={payer?.name} />
                       </span>
                     </span>
-                    <span className="font-display text-xl font-semibold tabular-nums">{formatCurrency(entry.shareInCents)}</span>
+                    <span className={cn("text-xl font-bold tabular-nums", entry.status === "paid" && "text-subtle line-through decoration-2")}>
+                      {formatCurrency(entry.shareInCents)}
+                    </span>
                     <ChevronDown className={cn("h-5 w-5 shrink-0 text-subtle transition-transform", isOpen && "rotate-180")} />
                   </button>
 
                   {isOpen && (
-                    <div className="mb-3 ml-12 space-y-1.5 text-[15px]">
-                      {person.lines.length === 0 && <p className="text-subtle">Nothing claimed yet.</p>}
+                    <div className="mb-4 ml-12 space-y-1 text-[15px]">
+                      {person.lines.length === 0 && <p className="text-sm text-subtle">Nothing claimed yet.</p>}
                       {person.lines.map((line) => (
-                        <div key={line.id} className="flex justify-between gap-3">
-                          <span className="min-w-0">
-                            {line.name}
-                            {line.detail && <span className="text-subtle"> · {line.detail}</span>}
-                          </span>
-                          <span className="tabular-nums">{formatCurrency(line.amountInCents)}</span>
+                        <div key={line.id}>
+                          <Line label={<span className="uppercase">{line.name}</span>} value={formatCurrency(line.amountInCents)} />
+                          {line.detail && <span className="block text-[13px] text-subtle">{line.detail}</span>}
                         </div>
                       ))}
                       {isPaid && entry.paidAt && (
-                        <p className="pt-1 text-sm text-subtle">
-                          Paid {formatCurrency(entry.paidInCents)} on {new Date(entry.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                        <p className="pt-1">
+                          <Hand>
+                            Paid {formatCurrency(entry.paidInCents)} on {new Date(entry.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                          </Hand>
                         </p>
                       )}
                       {canMark && (
@@ -199,9 +199,12 @@ export function SummaryPanel({
       </section>
 
       {settlement.isSettled && payer && (
-        <p className="flex items-center gap-3 rounded-2xl bg-brand p-4 text-base font-medium text-white">
-          <CheckCircle2 className="h-6 w-6 shrink-0" /> All square. Everyone has paid {payer.name} back.
-        </p>
+        <div className="flex flex-col items-center gap-3 py-2 text-center">
+          <Stamp rotate={-4} className="text-xl">
+            All square
+          </Stamp>
+          <p className="text-sm">All square. Everyone has paid {payer.name} back.</p>
+        </div>
       )}
 
       <section className="space-y-3" aria-label="Actions">
@@ -215,17 +218,17 @@ export function SummaryPanel({
             </Button>
           ) : (
             <div>
-              <Button variant="secondary" className="w-full" onClick={onFinalise}>
+              <Button className="w-full" onClick={onFinalise}>
                 <Lock /> Finalise splits
               </Button>
-              <p className="mt-2 text-center text-sm text-subtle">
+              <p className="mt-2 text-center text-[13px] text-subtle">
                 Stops anyone changing who had what. You can reopen it.
                 {!split.isFullyAllocated && ` ${formatCurrency(split.unallocated.totalInCents)} still isn't claimed.`}
               </p>
             </div>
           ))}
         {!isOwner && locked && (
-          <p className="flex items-center justify-center gap-2 text-sm text-subtle">
+          <p className="flex items-center justify-center gap-2 text-[13px] text-subtle">
             <Lock className="h-4 w-4" /> Splits are final. You can still mark payments.
           </p>
         )}

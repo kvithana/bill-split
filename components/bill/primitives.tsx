@@ -1,15 +1,16 @@
 "use client"
 
-import { useEffect, useId, useState, type ReactNode } from "react"
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react"
 import { Minus, Plus } from "lucide-react"
 import type { Person } from "@/lib/types"
 import { getColorForPerson } from "@/lib/colors"
 import { centsToInput, parseMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
+/** Each person's pen colour. */
 export function colorFor(people: Person[], personId: string): string {
   const index = people.findIndex((p) => p.id === personId)
-  return index === -1 ? "#9ca3af" : getColorForPerson(index)
+  return index === -1 ? "#605c54" : getColorForPerson(index)
 }
 
 export function initials(name: string): string {
@@ -17,6 +18,7 @@ export function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toUpperCase()
 }
 
+/** A person's initials, written and circled in their own pen. */
 export function PersonAvatar({
   people,
   personId,
@@ -28,20 +30,31 @@ export function PersonAvatar({
   size?: "sm" | "md" | "lg"
   className?: string
 }) {
-  const person = people.find((p) => p.id === personId)
+  const index = people.findIndex((p) => p.id === personId)
+  const person = people[index]
+  const tilt = ((index * 37) % 9) - 4
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold text-white",
-        size === "sm" && "h-7 w-7 text-xs",
-        size === "md" && "h-9 w-9 text-sm",
-        size === "lg" && "h-11 w-11 text-base",
+        "inline-flex shrink-0 select-none items-center justify-center rounded-full border-2 bg-page font-hand font-bold leading-none",
+        size === "sm" && "h-7 w-7 text-[17px]",
+        size === "md" && "h-9 w-9 text-[21px]",
+        size === "lg" && "h-11 w-11 text-[25px]",
         className
       )}
-      style={{ backgroundColor: colorFor(people, personId) }}
+      style={{ color: colorFor(people, personId), borderColor: colorFor(people, personId), transform: `rotate(${tilt}deg)` }}
     >
       {initials(person?.name ?? "?")}
+    </span>
+  )
+}
+
+/** Text written on the receipt by hand, in a person's pen (or yours, in blue). */
+export function Hand({ color, className, children }: { color?: string; className?: string; children: ReactNode }) {
+  return (
+    <span className={cn("font-hand text-[21px] font-semibold leading-none", !color && "text-brand-text", className)} style={color ? { color } : undefined}>
+      {children}
     </span>
   )
 }
@@ -63,25 +76,29 @@ export function Stepper({
   disabled?: boolean
 }) {
   const button =
-    "flex h-11 w-11 items-center justify-center rounded-full bg-zone text-ink transition-colors hover:bg-zone/70 active:scale-95 disabled:opacity-30"
+    "flex h-11 w-11 items-center justify-center border-2 border-ink/80 text-ink transition-colors hover:bg-ink/5 active:bg-ink active:text-page disabled:border-ink/20 disabled:text-ink/30"
   return (
-    <div className="flex items-center gap-1" role="group" aria-label={label}>
+    <div className="flex items-center" role="group" aria-label={label}>
       <button type="button" className={button} onClick={() => onChange(Math.max(min, value - 1))} disabled={disabled || value <= min} aria-label={`Less ${label}`}>
-        <Minus className="h-[18px] w-[18px]" />
+        <Minus className="h-4 w-4" strokeWidth={2.5} />
       </button>
-      <span className="w-8 text-center font-display text-lg font-semibold tabular-nums" aria-live="polite">
+      <span className="w-9 text-center text-lg font-bold tabular-nums" aria-live="polite">
         {value}
       </span>
       <button type="button" className={button} onClick={() => onChange(Math.min(max, value + 1))} disabled={disabled || value >= max} aria-label={`More ${label}`}>
-        <Plus className="h-[18px] w-[18px]" />
+        <Plus className="h-4 w-4" strokeWidth={2.5} />
       </button>
     </div>
   )
 }
 
-/** Shared look for text fields: 16px text so iOS doesn't zoom, 44px tall. */
+/** Shared look for typed fields: 16px text so iOS doesn't zoom, 44px tall, square. */
 export const fieldClass =
-  "h-11 w-full rounded-lg border border-line bg-page px-3 text-base text-ink placeholder:text-subtle/70 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:opacity-50"
+  "h-11 w-full border-2 border-ink/25 bg-page px-3 font-mono text-base text-ink placeholder:text-subtle/70 outline-none transition-colors focus:border-ink disabled:opacity-50"
+
+/** A name you write yourself: a signature line in pen. */
+export const signatureClass =
+  "h-12 w-full border-0 border-b-2 border-ink/70 bg-transparent px-1 font-hand text-[28px] font-semibold leading-none text-brand-text placeholder:font-mono placeholder:text-base placeholder:font-normal placeholder:text-subtle/60 outline-none transition-colors focus:border-brand-text"
 
 /**
  * A dollars field that keeps whatever the person is typing, and reports cents (or null
@@ -129,12 +146,13 @@ export function MoneyInput({
         onBlur={() => {
           if (parsed !== null && !invalid) setText(centsToInput(parsed))
         }}
-        className={cn(fieldClass, "pl-7 text-right tabular-nums", invalid && "border-danger focus:border-danger focus:ring-danger/25")}
+        className={cn(fieldClass, "pl-7 text-right tabular-nums", invalid && "border-danger focus:border-danger")}
       />
     </div>
   )
 }
 
+/** A row of printed boxes; the chosen one is reversed out in black. */
 export function Segmented<T extends string>({
   value,
   options,
@@ -152,7 +170,7 @@ export function Segmented<T extends string>({
   const active = options.find((o) => o.value === value)
   return (
     <div>
-      <div role="radiogroup" aria-label={label} aria-describedby={`${id}-hint`} className="flex gap-1 rounded-xl bg-zone p-1">
+      <div role="radiogroup" aria-label={label} aria-describedby={`${id}-hint`} className="flex divide-x-2 divide-ink border-2 border-ink">
         {options.map((option) => (
           <button
             key={option.value}
@@ -162,8 +180,8 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "h-10 min-w-0 flex-1 truncate rounded-lg px-2 text-sm font-medium transition-colors",
-              option.value === value ? "bg-page text-ink shadow-sm" : "text-subtle hover:text-ink"
+              "h-11 min-w-0 flex-1 truncate px-1.5 text-[13px] font-semibold uppercase tracking-[0.05em] transition-colors",
+              option.value === value ? "bg-ink text-page" : "text-ink hover:bg-ink/5"
             )}
           >
             {option.label}
@@ -181,15 +199,16 @@ export function Segmented<T extends string>({
 
 export type PillTone = "neutral" | "brand" | "solid" | "danger"
 
+/** A small printed tag. */
 export function Pill({ tone = "neutral", children }: { tone?: PillTone; children: ReactNode }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium",
-        tone === "neutral" && "bg-zone text-subtle",
-        tone === "brand" && "bg-brand/10 text-brand-text",
-        tone === "solid" && "bg-brand text-white",
-        tone === "danger" && "bg-danger/10 text-danger-text"
+        "inline-flex h-6 items-center gap-1 whitespace-nowrap border px-1.5 text-xs font-medium uppercase tracking-[0.05em]",
+        tone === "neutral" && "border-ink/25 text-subtle",
+        tone === "brand" && "border-brand-text/50 text-brand-text",
+        tone === "solid" && "border-ink bg-ink text-page",
+        tone === "danger" && "border-danger/60 text-danger-text"
       )}
     >
       {children}
@@ -197,24 +216,93 @@ export function Pill({ tone = "neutral", children }: { tone?: PillTone; children
   )
 }
 
+/** A rubber stamp: PAID, FINAL, ALL SQUARE. */
+export function Stamp({ children, rotate = -8, className }: { children: ReactNode; rotate?: number; className?: string }) {
+  return (
+    <span className={cn("stamp animate-stamp-in text-[13px]", className)} style={{ "--stamp-rotate": `${rotate}deg` } as CSSProperties}>
+      {children}
+    </span>
+  )
+}
+
+/** A hand-drawn tick, drawn in as it appears. */
+export function PenTick({ className, color }: { className?: string; color?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden className={cn("pointer-events-none", className)} style={color ? { color } : undefined}>
+      <path
+        d="M4.5 17.5c2.6 1.6 5 4.4 7.2 8.3C15.6 17 21 9.6 29 3.5"
+        pathLength={1}
+        strokeDasharray={1}
+        className="animate-pen-stroke"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={3.2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  )
+}
+
+/** - - - - - - printed rule. */
+export function Rule({ double, className }: { double?: boolean; className?: string }) {
+  return <div aria-hidden className={cn(double ? "rule-double" : "rule", className)} />
+}
+
+/** LABEL ........ VALUE */
+export function Line({ label, value, className }: { label: ReactNode; value: ReactNode; className?: string }) {
+  return (
+    <div className={cn("flex [align-items:last_baseline]", className)}>
+      <span className="min-w-0">{label}</span>
+      <span className="leader" aria-hidden />
+      <span className="shrink-0 tabular-nums">{value}</span>
+    </div>
+  )
+}
+
+/** A decorative barcode generated from the bill's id, so each receipt has its own. */
+export function Barcode({ value, className }: { value: string; className?: string }) {
+  const bars = useMemo(() => {
+    let h = 2166136261
+    const out: number[] = []
+    for (let i = 0; i < 46; i++) {
+      h ^= value.charCodeAt(i % Math.max(1, value.length)) + i
+      h = Math.imul(h, 16777619) >>> 0
+      out.push(h % 4)
+    }
+    return out
+  }, [value])
+  return (
+    <div aria-hidden className={cn("flex h-11 items-stretch justify-center gap-[2px]", className)}>
+      <span className="w-[2px] bg-ink" />
+      <span className="w-[1px] bg-ink" />
+      {bars.map((w, i) => (
+        <span key={i} className={cn("bg-ink", i % 2 === 1 && "opacity-0")} style={{ width: `${w === 0 ? 1 : w}px` }} />
+      ))}
+      <span className="w-[1px] bg-ink" />
+      <span className="w-[2px] bg-ink" />
+    </div>
+  )
+}
+
 export function Sheet({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
   return (
     <div className="min-w-0">
       <div className="pr-10">
-        <div className="font-display text-[22px] font-semibold leading-tight">{title}</div>
-        {subtitle && <div className="mt-1 text-[15px] text-subtle">{subtitle}</div>}
+        <div className="font-display text-xl font-bold leading-tight">{title}</div>
+        {subtitle && <div className="mt-1 text-sm text-subtle">{subtitle}</div>}
       </div>
       {children}
     </div>
   )
 }
 
-/** Small section heading: sentence case, not tracked capitals. */
+/** Section heading, printed in tracked capitals. */
 export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
   return (
     <div className="flex items-baseline justify-between gap-3">
-      <h2 className="font-display text-lg font-semibold">{children}</h2>
-      {aside && <span className="text-sm text-subtle">{aside}</span>}
+      <h2 className="caps text-[13px] font-bold">{children}</h2>
+      {aside && <span className="text-[13px] text-subtle">{aside}</span>}
     </div>
   )
 }

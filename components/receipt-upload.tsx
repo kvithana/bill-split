@@ -2,6 +2,7 @@
 
 import type React from "react"
 import { Button } from "@/components/ui/button"
+import { Hand, Stamp } from "@/components/bill/primitives"
 import { useReceiptStore } from "@/data/state"
 import { useAnalyseReceipt } from "@/hooks/use-analyse-receipt"
 import { getIp } from "@/hooks/use-ip"
@@ -189,22 +190,22 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
   )
 
   return (
-    <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-6">
+    <div className="w-full">
       <AnimatePresence mode="wait">
         {importState === "initial" && (
           <motion.div key="initial" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div
               {...getRootProps()}
-              className={`flex min-h-[340px] flex-col items-center justify-center rounded-2xl border-2 p-6 text-center transition-colors ${
-                isDragActive ? "border-brand bg-brand/10" : "border-transparent bg-zone"
+              className={`flex min-h-[300px] flex-col items-center justify-center border-2 border-dashed p-6 text-center transition-colors ${
+                isDragActive ? "border-ink bg-ink/5" : "border-ink/35"
               }`}
             >
               <input {...getInputProps()} />
-              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-page text-brand-text">
-                <ImageUp className="h-8 w-8" />
+              <span className="flex h-14 w-14 items-center justify-center border-2 border-ink">
+                <ImageUp className="h-7 w-7" />
               </span>
-              <p className="mt-4 font-display text-[22px] font-semibold">{isDragActive ? "Drop it here" : "Add the receipt"}</p>
-              <p className="mt-1 max-w-xs text-base text-subtle">A clear, flat photo works best. You can fix anything we misread.</p>
+              <p className="mt-4 font-display text-lg font-bold">{isDragActive ? "Drop it here" : "Add the receipt"}</p>
+              <p className="mt-1 max-w-[30ch] text-sm text-subtle">A clear, flat photo works best. You can fix anything we misread.</p>
               <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
                 <Button size="lg" type="button" onClick={handleCameraClick}>
                   <Camera /> Take a photo
@@ -223,14 +224,22 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="relative min-h-[340px] overflow-hidden rounded-2xl bg-zone"
+            className="relative min-h-[300px] overflow-hidden"
             aria-live="polite"
           >
-            {previewImage && <img src={previewImage} alt="" className="absolute inset-0 h-full w-full object-contain opacity-30" />}
+            {previewImage && <img src={previewImage} alt="" className="absolute inset-0 h-full w-full object-contain opacity-15 grayscale" />}
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <div className="h-12 w-12 animate-spin rounded-full border-4 border-line border-t-brand" />
-              <p className="mt-5 font-display text-[22px] font-semibold">{importState === "uploading" ? "Uploading photo…" : "Reading the receipt…"}</p>
-              <p className="mt-1 text-base text-subtle">{importState === "uploading" ? "This takes a moment." : "Finding items, prices, tax and tip."}</p>
+              <div className="w-56 space-y-2" aria-hidden>
+                {[0, 1, 2].map((i) => (
+                  <div
+                    key={i}
+                    className="h-2.5 animate-print-line bg-[repeating-linear-gradient(90deg,rgb(var(--ink))_0_5px,transparent_5px_7px)]"
+                    style={{ animationDelay: `${i * 300}ms`, width: `${[100, 72, 88][i]}%` }}
+                  />
+                ))}
+              </div>
+              <p className="mt-6 font-display text-lg font-bold">{importState === "uploading" ? "Uploading photo…" : "Reading the receipt…"}</p>
+              <p className="mt-1 text-sm text-subtle">{importState === "uploading" ? "This takes a moment." : "Finding items, prices, tax and tip."}</p>
             </div>
           </motion.div>
         )}
@@ -238,28 +247,31 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
         {importState === "done" && (
           <motion.div
             key="done"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl bg-brand text-center text-white"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex min-h-[300px] flex-col items-center justify-center text-center"
             aria-live="polite"
           >
-            <CheckCircle className="h-14 w-14" />
-            <p className="mt-4 font-display text-[22px] font-semibold">Got it</p>
-            <p className="mt-1 text-base text-white/85">Opening your bill…</p>
+            <Stamp rotate={-6} className="text-3xl text-ink">
+              <CheckCircle className="h-7 w-7" /> Got it
+            </Stamp>
+            <p className="mt-6 text-sm text-subtle">Opening your bill…</p>
           </motion.div>
         )}
 
         {importState === "error" && (
           <motion.div
             key="error"
-            initial={{ opacity: 0, scale: 0.98 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl bg-danger/10 p-6 text-center"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="flex min-h-[300px] flex-col items-center justify-center text-center"
             role="alert"
           >
-            <X className="h-12 w-12 text-danger-text" />
-            <p className="mt-4 font-display text-[22px] font-semibold">We couldn&apos;t read that receipt</p>
-            <p className="mt-1 text-base text-subtle">Try a sharper photo with the whole receipt in frame.</p>
+            <Stamp rotate={-10} className="text-3xl">
+              <X className="h-7 w-7" /> Void
+            </Stamp>
+            <p className="mt-6 font-display text-lg font-bold">We couldn&apos;t read that receipt</p>
+            <p className="mt-1 text-sm text-subtle">Try a sharper photo with the whole receipt in frame.</p>
             <Button size="lg" variant="outline" className="mt-6" onClick={() => setImportState("initial")}>
               Try again
             </Button>
@@ -269,17 +281,17 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
 
       {importState === "initial" && !hasReceipts && (
         <div className="mt-6 text-center">
-          <Button
-            variant="ghost"
-            className="text-brand-text"
+          <button
+            type="button"
+            className="inline-flex h-11 items-center"
             onClick={() => {
               putReceipt(DEMO_RECEIPT)
               setImportState("done")
               setTimeout(() => onDone(DEMO_RECEIPT.id), 1200)
             }}
           >
-            No receipt handy? Try a demo bill
-          </Button>
+            <Hand className="text-[23px] underline decoration-2 underline-offset-4">No receipt handy? Try a demo bill →</Hand>
+          </button>
         </div>
       )}
     </div>

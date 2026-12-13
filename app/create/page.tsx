@@ -5,24 +5,31 @@ import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
 import ReceiptImport from "@/components/receipt-upload"
 import { StyledErrorBoundary } from "@/components/styled-error-boundary"
+import { Rule } from "@/components/bill/primitives"
 
 export default function CreatePage() {
   const router = useRouter()
   return (
     <StyledErrorBoundary>
-      <div className="min-h-dvh bg-page">
-        <header className="bg-brand-strip text-white">
-          <div className="mx-auto max-w-2xl px-2 pb-6 pt-[max(0.5rem,env(safe-area-inset-top))]">
-            <Link href="/" aria-label="Back to your bills" className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10">
+      <div className="min-h-dvh bg-counter px-3 pb-10">
+        <div className="mx-auto max-w-[460px] pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <div className="flex h-14 items-center">
+            <Link href="/" aria-label="Back to your bills" className="paper flex h-11 w-11 items-center justify-center shadow-sm transition-transform active:translate-y-px">
               <ArrowLeft className="h-5 w-5" />
             </Link>
-            <div className="mt-2 px-2">
-              <h1 className="font-display text-[36px] font-semibold leading-[1.05]">New bill</h1>
-              <p className="mt-2 text-[17px] text-white/85">Add a photo of the receipt. We&apos;ll read the items and prices for you.</p>
+          </div>
+          <div className="paper-shadow mt-2">
+            <div className="paper torn-both px-5 pb-10 pt-9">
+              <header className="text-center">
+                <p className="caps text-[13px] text-subtle">Split // it</p>
+                <h1 className="mt-2 text-[30px] font-bold uppercase leading-none tracking-[0.03em]">New bill</h1>
+                <p className="mx-auto mt-3 max-w-[32ch] text-[15px]">Add a photo of the receipt. We&apos;ll read the items and prices for you.</p>
+              </header>
+              <Rule className="my-6" />
+              <ReceiptImport onDone={(id) => router.replace("/view?id=" + id + "&s=1")} />
             </div>
           </div>
-        </header>
-        <ReceiptImport onDone={(id) => router.replace("/view?id=" + id + "&s=1")} />
+        </div>
       </div>
     </StyledErrorBoundary>
   )

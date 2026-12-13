@@ -62,10 +62,14 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
 
   if (bill.status === "loading") {
     return (
-      <div className="min-h-dvh bg-page" aria-busy>
-        <div className="h-44 bg-brand-strip" />
-        <div className="flex items-center justify-center gap-2 py-16 text-[15px] text-subtle">
-          <Loader2 className="h-5 w-5 animate-spin" /> Loading bill…
+      <div className="min-h-dvh bg-counter px-3 pt-20" aria-busy>
+        <div className="paper-shadow mx-auto max-w-[460px]">
+          <div className="paper torn-both flex flex-col items-center gap-4 px-5 py-14">
+            <div className="h-3 w-48 animate-print-line bg-[repeating-linear-gradient(90deg,rgb(var(--ink))_0_5px,transparent_5px_7px)]" />
+            <p className="caps flex items-center gap-2 text-[13px] font-semibold">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading bill…
+            </p>
+          </div>
         </div>
       </div>
     )
@@ -73,7 +77,7 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
 
   if (bill.status === "missing") {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-page px-6 text-center">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-counter px-6 text-center">
         <EmptyState
           icon={<AlertCircle className="h-10 w-10 text-brand-text" />}
           title="Bill not found"

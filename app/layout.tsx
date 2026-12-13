@@ -1,18 +1,20 @@
 import type { Metadata, Viewport } from "next"
-import { Inter, Space_Grotesk } from "next/font/google"
+import { Caveat, IBM_Plex_Mono } from "next/font/google"
 import "./globals.css"
 import { Toaster } from "@/components/ui/toaster"
 import { Analytics } from "@vercel/analytics/next"
 import Head from "next/head"
-const sans = Inter({
-  variable: "--font-sans",
+// Everything on the receipt is printed in this.
+const mono = IBM_Plex_Mono({
+  variable: "--font-mono",
   subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
   display: "swap",
 })
 
-// Headings and the big money figures.
-const display = Space_Grotesk({
-  variable: "--font-display",
+// What people write on the receipt: names, ticks, notes.
+const hand = Caveat({
+  variable: "--font-hand",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
   display: "swap",
@@ -72,8 +74,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#1240e0" },
-    { media: "(prefers-color-scheme: dark)", color: "#152a7a" },
+    { media: "(prefers-color-scheme: light)", color: "#e2ddd2" },
+    { media: "(prefers-color-scheme: dark)", color: "#171614" },
   ],
 }
 
@@ -109,7 +111,7 @@ export default function RootLayout({
         <meta property="og:image" content="/og_image.png" />
         <Analytics />
       </Head>
-      <body className={`${sans.variable} ${display.variable}`}>
+      <body className={`${mono.variable} ${hand.variable}`}>
         {children}
         <Toaster />
       </body>

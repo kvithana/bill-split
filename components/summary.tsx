@@ -7,7 +7,7 @@ import { differenceInDays, format, formatDistanceToNow } from "date-fns"
 import type { Receipt } from "@/lib/types"
 import { computeSplit } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
-import { PersonAvatar } from "@/components/bill/primitives"
+import { Hand, PersonAvatar } from "@/components/bill/primitives"
 
 interface SummaryProps {
   receipt: Receipt
@@ -42,9 +42,9 @@ export default function Summary({ receipt, onDelete, onClick, isOwner = true }: 
   }
 
   return (
-    <motion.li layout initial={false} exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }} className="relative overflow-hidden">
-      <div className="absolute inset-0 flex items-center justify-end bg-danger pr-2">
-        <button type="button" onClick={onDelete} className="flex h-11 items-center gap-2 rounded-lg px-3 text-[15px] font-medium text-white">
+    <motion.li layout initial={false} exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }} className="relative">
+      <div className="absolute inset-x-1.5 inset-y-3 flex items-center justify-end bg-danger pr-2">
+        <button type="button" onClick={onDelete} className="flex h-11 items-center gap-2 px-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-page">
           <Trash2 className="h-5 w-5" /> Remove
           <span className="sr-only"> {metadata.businessName || billName} from this device</span>
         </button>
@@ -59,29 +59,29 @@ export default function Summary({ receipt, onDelete, onClick, isOwner = true }: 
         dragElastic={0.15}
         onDragStart={() => setDragged(true)}
         onDragEnd={handleDragEnd}
-        className="relative bg-page"
+        className="paper-shadow relative"
       >
         <button
           type="button"
           onClick={() => !dragged && onClick()}
-          className="flex min-h-[76px] w-full items-center gap-3 px-4 py-3 text-left active:bg-ink/5"
+          className="paper torn-both flex min-h-[96px] w-full items-center gap-3 px-5 py-5 text-left"
         >
           <span className="min-w-0 flex-1">
-            <span className="block truncate font-display text-lg font-semibold leading-snug">{metadata.businessName || billName || "Bill"}</span>
-            {billName && metadata.businessName && <span className="block truncate text-[15px]">{billName}</span>}
-            <span className="mt-0.5 block truncate text-sm text-subtle">
-              {details.join(" · ")}
-              {!split.isFullyAllocated && people.length > 0 && <span className="text-brand-text"> · {formatCurrency(split.unallocated.totalInCents)} unclaimed</span>}
-            </span>
+            <span className="block truncate text-[17px] font-bold uppercase leading-snug tracking-[0.03em]">{metadata.businessName || billName || "Bill"}</span>
+            {billName && metadata.businessName && <span className="block truncate text-sm">{billName}</span>}
+            <span className="mt-1 block truncate text-[13px] uppercase text-subtle">{details.join(" · ")}</span>
+            {!split.isFullyAllocated && people.length > 0 && (
+              <Hand className="mt-1 block text-[20px]">{formatCurrency(split.unallocated.totalInCents)} unclaimed</Hand>
+            )}
           </span>
           {people.length > 0 && (
-            <span className="hidden -space-x-2 min-[400px]:flex" aria-hidden>
+            <span className="hidden -space-x-1.5 min-[400px]:flex" aria-hidden>
               {people.slice(0, 3).map((p) => (
-                <PersonAvatar key={p.id} people={people} personId={p.id} size="sm" className="ring-2 ring-page" />
+                <PersonAvatar key={p.id} people={people} personId={p.id} size="sm" />
               ))}
             </span>
           )}
-          <span className="font-display text-lg font-semibold tabular-nums">{formatCurrency(split.totalInCents)}</span>
+          <span className="text-lg font-bold tabular-nums">{formatCurrency(split.totalInCents)}</span>
           <ChevronRight className="h-5 w-5 shrink-0 text-subtle" />
         </button>
       </motion.div>
