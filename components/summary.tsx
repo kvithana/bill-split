@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
@@ -8,16 +8,20 @@ import type { Receipt } from "@/lib/types"
 import { getColorForPerson } from "@/lib/colors"
 import { motion, useMotionValue, useTransform, useDragControls, type PanInfo } from "framer-motion"
 import { Trash2 } from "lucide-react"
+import { computeSplit } from "@/lib/split/engine"
+import { formatCurrency } from "@/lib/money"
 import { differenceInDays, format, formatDistanceToNow } from "date-fns"
 
 interface SummaryProps {
   receipt: Receipt
   onDelete: () => void
   onClick: () => void
+  isOwner?: boolean
 }
 
-export default function Summary({ receipt, onDelete, onClick }: SummaryProps) {
+export default function Summary({ receipt, onDelete, onClick, isOwner = true }: SummaryProps) {
   const { metadata, billName, createdAt, people } = receipt
+  const split = useMemo(() => computeSplit(receipt), [receipt])
   const dragControls = useDragControls()
   const x = useMotionValue(0)
   const background = useTransform(x, [-100, 0], ["rgb(239, 68, 68)", "rgb(255, 255, 248)"])
@@ -81,7 +85,7 @@ export default function Summary({ receipt, onDelete, onClick }: SummaryProps) {
               onClick={onDelete}
             >
               <Trash2 className="h-6 w-6" />
-              <span className="sr-only">Delete receipt</span>
+              <span className="sr-only">Remove from this device</span>
             </Button>
           </div>
 
@@ -113,12 +117,17 @@ export default function Summary({ receipt, onDelete, onClick }: SummaryProps) {
             />
             <CardHeader className="border-b border-dashed border-gray-300 pb-2">
               <div className="flex justify-between items-center">
-                <h2 className="text-sm md:text-lg font-bold uppercase">{metadata.businessName}</h2>
-                <span className="text-sm md:text-lg font-bold">
-                  ${(metadata.totalInCents / 100).toFixed(2)}
-                </span>
+                <h2 className="text-sm md:text-lg font-bold uppercase">{metadata.businessName || billName || "Bill"}</h2>
+                <span className="text-sm md:text-lg font-bold tabular-nums">{formatCurrency(split.totalInCents)}</span>
               </div>
-              <p className="text-xs text-gray-500">{dateDistance(createdAt)}</p>
+              <p className="text-xs text-gray-500">
+                {dateDistance(createdAt)}
+                {receipt.isShared && <span> · {isOwner ? "shared" : "joined"}</span>}
+                {receipt.isSettled && <span> · finalised</span>}
+                {!split.isFullyAllocated && people.length > 0 && (
+                  <span className="text-amber-700"> · {formatCurrency(split.unallocated.totalInCents)} unclaimed</span>
+                )}
+              </p>
             </CardHeader>
             <CardContent className="pt-2">
               <p className="text-xs font-handwriting mb-2">{billName}</p>

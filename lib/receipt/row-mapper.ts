@@ -1,7 +1,7 @@
-import { Receipt } from "@/lib/types"
-import { sanitizeReceiptPortions } from "@/lib/receipt/sanitize-portions"
+import type { Receipt } from "@/lib/types"
+import { normalizeReceipt } from "@/lib/split/normalize"
 
-// Type matching the Supabase receipts table columns
+/** Shape of a row in the Supabase `receipts` table. */
 export type ReceiptRow = {
   id: string
   created_at: string
@@ -40,12 +40,13 @@ export function toRow(receipt: Receipt): ReceiptRow {
   }
 }
 
+/** Rows written by any version of the app come back in the current, normalized shape. */
 export function fromRow(row: ReceiptRow): Receipt {
-  return sanitizeReceiptPortions({
+  return normalizeReceipt({
     id: row.id,
     createdAt: row.created_at,
     billName: row.bill_name ?? undefined,
-    imageUrl: row.image_url,
+    imageUrl: row.image_url ?? "",
     metadata: row.metadata as Receipt["metadata"],
     people: row.people as Receipt["people"],
     lineItems: row.line_items as Receipt["lineItems"],
@@ -54,7 +55,7 @@ export function fromRow(row: ReceiptRow): Receipt {
     deviceId: row.device_id,
     isShared: row.is_shared,
     shareKey: row.share_key ?? undefined,
-    hash: row.hash,
+    hash: row.hash ?? "",
     lastSyncedAt: row.last_synced_at ?? undefined,
     isSettled: row.is_settled ?? false,
   })

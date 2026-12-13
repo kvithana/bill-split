@@ -1,10 +1,8 @@
 import { OpenAI } from "openai"
 import { ReceiptScanSchema, Receipt as ReceiptType } from "@/lib/types"
-import fs from "fs"
-import path from "path"
 import { zodResponseFormat } from "openai/helpers/zod"
 import { config } from "@/config"
-import { Receipt } from "../receipt"
+import { createReceiptFromScan } from "@/lib/receipt/create"
 
 export type ReceiptReaderResponse = {
   receipt: ReceiptType | null
@@ -58,13 +56,8 @@ export class ReceiptReader {
     } else {
       const scanned = ReceiptScanSchema.parse(JSON.parse(result.content!))
 
-      const receipt = Receipt.create({
-        ...scanned,
-        imageUrl,
-        deviceId,
-      })
       return {
-        receipt: receipt.toData(),
+        receipt: createReceiptFromScan(scanned, { imageUrl, deviceId }),
         success: true,
         error: null,
       }

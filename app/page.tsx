@@ -27,10 +27,10 @@ export default function Home() {
     }, 500)
   }
 
-  const handleReceiptClick = (id: string) => {
+  const handleOpen = (href: string) => {
     setIsExiting(true)
     setTimeout(() => {
-      router.push(`/view?id=${id}`)
+      router.push(href)
     }, 500)
   }
 
@@ -63,7 +63,7 @@ export default function Home() {
           >
             <div className="flex flex-col gap-4 w-full">
               <CreateCard onCreate={handleCreate} />
-              <ReceiptListLoader onReceiptClick={handleReceiptClick} />
+              <ReceiptListLoader onOpen={handleOpen} />
             </div>
           </motion.main>
           <footer className="flex flex-col gap-6 flex-wrap items-center justify-center mt-auto">

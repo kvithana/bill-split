@@ -13,18 +13,18 @@ import { useState, useCallback } from "react"
 import { toast } from "@/hooks/use-toast"
 import { useDropzone } from "react-dropzone"
 import { Receipt } from "@/lib/types"
-import { DEFAULT_ADJUSTMENT_SPLIT_METHOD } from "@/lib/receipt/adjustment-splitting"
+import { DEFAULT_ADJUSTMENT_METHOD } from "@/lib/split/normalize"
+import { getDeviceId } from "@/lib/device-id"
 import { generateId } from "@/lib/id"
-import useStore from "@/hooks/use-store"
 
 type ImportState = "initial" | "uploading" | "analyzing" | "done" | "error"
 
 export default function ReceiptImport({ onDone }: { onDone: (id: string) => void }) {
   const [importState, setImportState] = useState<ImportState>("initial")
   const [previewImage, setPreviewImage] = useState<string | null>(null)
-  const [receipts] = useStore((state) => state.receipts)
+  const receipts = useReceiptStore((state) => state.receipts)
   const [analyse] = useAnalyseReceipt()
-  const addReceipt = useReceiptStore((state) => state.addReceipt)
+  const putReceipt = useReceiptStore((state) => state.putReceipt)
   const hasReceipts = !!Object.keys(receipts ?? {}).length
 
   const handleFile = useCallback(
@@ -56,7 +56,7 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
         }
 
         // Success
-        addReceipt(response.receipt)
+        putReceipt(response.receipt)
         setImportState("done")
         setTimeout(() => onDone(response.receipt!.id), 1500)
       } catch (error) {
@@ -68,7 +68,7 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
         })
       }
     },
-    [analyse, addReceipt, onDone]
+    [analyse, putReceipt, onDone]
   )
 
   const onDrop = useCallback(
@@ -105,6 +105,8 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
     id: generateId(),
     hash: "",
     imageUrl: "https://placehold.co/400x600",
+    deviceId: getDeviceId(),
+    ownerId: getDeviceId(),
     createdAt: new Date().toISOString(),
     billName: "Lunch at Burger Place",
     metadata: {
@@ -123,28 +125,28 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
         name: "Classic Burger",
         quantity: 1,
         totalPriceInCents: 1595,
-        splitting: { portions: [] },
+        splitting: { method: "units", portions: [] },
       },
       {
         id: generateId(),
         name: "Cheese Fries",
         quantity: 2,
         totalPriceInCents: 1190,
-        splitting: { portions: [] },
+        splitting: { method: "units", portions: [] },
       },
       {
         id: generateId(),
         name: "Milkshake",
         quantity: 3,
         totalPriceInCents: 2385,
-        splitting: { portions: [] },
+        splitting: { method: "units", portions: [] },
       },
       {
         id: generateId(),
         name: "Onion Rings",
         quantity: 4,
         totalPriceInCents: 895,
-        splitting: { portions: [] },
+        splitting: { method: "units", portions: [] },
       },
     ],
     adjustments: [
@@ -152,13 +154,13 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
         id: generateId(),
         name: "Credit Card Surcharge (1.5%)",
         amountInCents: 680,
-        splitting: { method: DEFAULT_ADJUSTMENT_SPLIT_METHOD, portions: [] },
+        splitting: { method: DEFAULT_ADJUSTMENT_METHOD, portions: [] },
       },
       {
         id: generateId(),
         name: "Tip (10%)",
         amountInCents: 2000,
-        splitting: { method: DEFAULT_ADJUSTMENT_SPLIT_METHOD, portions: [] },
+        splitting: { method: DEFAULT_ADJUSTMENT_METHOD, portions: [] },
       },
     ],
   }
@@ -318,7 +320,7 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
           >
             <button
               onClick={() => {
-                addReceipt(DEMO_RECEIPT)
+                putReceipt(DEMO_RECEIPT)
                 setImportState("done")
                 setTimeout(() => onDone(DEMO_RECEIPT.id), 1500)
               }}

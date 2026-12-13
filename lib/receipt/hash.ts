@@ -1,23 +1,26 @@
-import { Receipt } from "@/lib/types"
+import type { Receipt } from "@/lib/types"
+
+/** Everything a write can change. `hash`, `lastSyncedAt` and ids that never change are excluded. */
+export type HashedFields = Pick<
+  Receipt,
+  "lineItems" | "people" | "adjustments" | "billName" | "metadata" | "isSettled" | "shareKey"
+>
 
 /**
- * Compute a SHA-256 hash of the receipt's collaboratively-edited fields.
- * Uses the Web Crypto API so it works identically in both browser and Node 18+.
- *
- * Fields included: lineItems, people, adjustments, billName
- * Fields excluded: hash (self-referential), deviceId (creator-only, never changes)
+ * SHA-256 of a bill's editable content. The server stores it alongside the bill and only
+ * writes if the stored hash is still the one it read (compare-and-swap), so two writes can
+ * never silently overwrite each other. Uses Web Crypto: same result in browsers and Node.
  */
-export async function computeReceiptHash(
-  receipt: Pick<Receipt, "lineItems" | "people" | "adjustments" | "billName">
-): Promise<string> {
+export async function computeReceiptHash(receipt: HashedFields): Promise<string> {
   const data = JSON.stringify({
     lineItems: receipt.lineItems,
     people: receipt.people,
     adjustments: receipt.adjustments,
-    billName: receipt.billName,
+    billName: receipt.billName ?? null,
+    metadata: receipt.metadata ?? null,
+    isSettled: receipt.isSettled ?? false,
+    shareKey: receipt.shareKey ?? null,
   })
-  const encoded = new TextEncoder().encode(data)
-  const hashBuffer = await crypto.subtle.digest("SHA-256", encoded)
-  const hashArray = Array.from(new Uint8Array(hashBuffer))
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("")
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data))
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("")
 }

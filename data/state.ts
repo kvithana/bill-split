@@ -1,56 +1,55 @@
-import { Person, Receipt, ReceiptAdjustment, ReceiptLineItem } from "@/lib/types"
+import { useEffect, useState } from "react"
 import { create } from "zustand"
-import { omit } from "ramda"
-import { persist, createJSONStorage, combine } from "zustand/middleware"
-import type { State } from "./types"
-import { receipt } from "./model"
+import { createJSONStorage, persist } from "zustand/middleware"
+import type { Receipt } from "@/lib/types"
+import { normalizeReceipt } from "@/lib/split/normalize"
 
-type Action = {
-  addReceipt: (receipt: Receipt) => void
-  removeReceipt: (receipt: Receipt) => void
-  updateReceipt: (id: string, receipt: Receipt) => void
-  addPerson: (receiptId: string, person: Person) => void
-  removePerson: (receiptId: string, personId: string) => void
-  updateLineItems: (receiptId: string, lineItems: ReceiptLineItem[]) => void
-  updateAdjustments: (receiptId: string, adjustments: ReceiptAdjustment[]) => void
+/**
+ * Bills this device knows about, persisted in localStorage. For device-only bills this is
+ * the source of truth; for shared bills it is a cache so the home list and offline opens
+ * show the last known state.
+ */
+export type ReceiptStore = {
+  receipts: Record<string, Receipt>
+  putReceipt: (receipt: Receipt) => void
+  removeReceipt: (id: string) => void
 }
-
-export type ReceiptStore = State & Action
 
 export const useReceiptStore = create<ReceiptStore>()(
   persist(
-    combine({ receipts: {} as Record<string, Receipt> }, (set, get) => ({
-      addReceipt: (receipt: Receipt) => {
-        set((state) => ({ receipts: { ...state.receipts, [receipt.id]: receipt } }))
-      },
-      removeReceipt: (receipt: Receipt) => {
-        set((state) => ({
-          receipts: omit([receipt.id], state.receipts),
-        }))
-      },
-      updateReceipt: (id: string, receipt: Receipt) => {
-        console.warn("[DEPRECATED] updateReceipt", id, receipt)
-        set((state) => ({
-          receipts: { ...state.receipts, [id]: receipt },
-        }))
-      },
-      addPerson: (receiptId: string, person: Person) => {
-        receipt.addPerson(set, receiptId)(person)
-      },
-      removePerson: (receiptId: string, personId: string) => {
-        receipt.removePerson(set, receiptId)(personId)
-      },
-      updateLineItems: (receiptId: string, lineItems: ReceiptLineItem[]) => {
-        receipt.updateLineItems(set, receiptId)(lineItems)
-      },
-      updateAdjustments: (receiptId: string, adjustments: ReceiptAdjustment[]) => {
-        receipt.updateAdjustments(set, receiptId)(adjustments)
-      },
-    })),
+    (set) => ({
+      receipts: {},
+      putReceipt: (receipt) => set((state) => ({ receipts: { ...state.receipts, [receipt.id]: receipt } })),
+      removeReceipt: (id) =>
+        set((state) => {
+          const { [id]: _removed, ...rest } = state.receipts
+          return { receipts: rest }
+        }),
+    }),
     {
-      version: 0,
       name: "receipts",
+      version: 1,
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({ receipts: state.receipts }),
+      // v0 bills used the "unallocated" pseudo-person and untyped splits.
+      migrate: (persisted) => {
+        const receipts = (persisted as { receipts?: Record<string, Receipt> })?.receipts ?? {}
+        return {
+          receipts: Object.fromEntries(
+            Object.entries(receipts).map(([id, r]) => [id, normalizeReceipt(r)])
+          ),
+        }
+      },
     }
   )
 )
+
+/** True once localStorage has been read, so "no bills" isn't flashed before hydration. */
+export function useStoreHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => {
+    if (useReceiptStore.persist.hasHydrated()) setHydrated(true)
+    return useReceiptStore.persist.onFinishHydration(() => setHydrated(true))
+  }, [])
+  return hydrated
+}
