@@ -1,62 +1,49 @@
-import type { Config } from "tailwindcss";
+import type { Config } from "tailwindcss"
+
+const rgb = (name: string) => `rgb(var(--${name}) / <alpha-value>)`
 
 export default {
-    darkMode: ["class"],
-    content: [
-    "./pages/**/*.{js,ts,jsx,tsx,mdx}",
-    "./components/**/*.{js,ts,jsx,tsx,mdx}",
-    "./app/**/*.{js,ts,jsx,tsx,mdx}",
-  ],
+  darkMode: "media",
+  content: ["./components/**/*.{js,ts,jsx,tsx,mdx}", "./app/**/*.{js,ts,jsx,tsx,mdx}"],
   theme: {
-  	extend: {
-  		colors: {
-  			background: 'hsl(var(--background))',
-  			foreground: 'hsl(var(--foreground))',
-  			card: {
-  				DEFAULT: 'hsl(var(--card))',
-  				foreground: 'hsl(var(--card-foreground))'
-  			},
-  			popover: {
-  				DEFAULT: 'hsl(var(--popover))',
-  				foreground: 'hsl(var(--popover-foreground))'
-  			},
-  			primary: {
-  				DEFAULT: 'hsl(var(--primary))',
-  				foreground: 'hsl(var(--primary-foreground))'
-  			},
-  			secondary: {
-  				DEFAULT: 'hsl(var(--secondary))',
-  				foreground: 'hsl(var(--secondary-foreground))'
-  			},
-  			muted: {
-  				DEFAULT: 'hsl(var(--muted))',
-  				foreground: 'hsl(var(--muted-foreground))'
-  			},
-  			accent: {
-  				DEFAULT: 'hsl(var(--accent))',
-  				foreground: 'hsl(var(--accent-foreground))'
-  			},
-  			destructive: {
-  				DEFAULT: 'hsl(var(--destructive))',
-  				foreground: 'hsl(var(--destructive-foreground))'
-  			},
-  			border: 'hsl(var(--border))',
-  			input: 'hsl(var(--input))',
-  			ring: 'hsl(var(--ring))',
-  			chart: {
-  				'1': 'hsl(var(--chart-1))',
-  				'2': 'hsl(var(--chart-2))',
-  				'3': 'hsl(var(--chart-3))',
-  				'4': 'hsl(var(--chart-4))',
-  				'5': 'hsl(var(--chart-5))'
-  			}
-  		},
-  		borderRadius: {
-  			lg: 'var(--radius)',
-  			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
-  		}
-  	}
+    extend: {
+      colors: {
+        // Product palette (see app/globals.css)
+        page: rgb("page"),
+        ink: rgb("ink"),
+        subtle: rgb("subtle"),
+        line: rgb("line"),
+        zone: rgb("zone"),
+        brand: { DEFAULT: rgb("brand"), text: rgb("brand-text"), strip: rgb("strip") },
+        danger: { DEFAULT: rgb("danger"), text: rgb("danger-text") },
+        // shadcn/ui names, mapped onto the palette
+        background: rgb("page"),
+        foreground: rgb("ink"),
+        card: { DEFAULT: rgb("page"), foreground: rgb("ink") },
+        popover: { DEFAULT: rgb("page"), foreground: rgb("ink") },
+        primary: { DEFAULT: rgb("brand"), foreground: "rgb(255 255 255 / <alpha-value>)" },
+        secondary: { DEFAULT: rgb("zone"), foreground: rgb("ink") },
+        muted: { DEFAULT: rgb("zone"), foreground: rgb("subtle") },
+        accent: { DEFAULT: rgb("zone"), foreground: rgb("ink") },
+        destructive: { DEFAULT: rgb("danger"), foreground: "rgb(255 255 255 / <alpha-value>)" },
+        border: rgb("line"),
+        input: rgb("line"),
+        ring: rgb("brand"),
+      },
+      fontFamily: {
+        sans: ["var(--font-sans)", "system-ui", "-apple-system", "Segoe UI", "sans-serif"],
+        display: ["var(--font-display)", "var(--font-sans)", "system-ui", "sans-serif"],
+      },
+      fontSize: {
+        // Nothing smaller than 13px anywhere in the product.
+        xs: ["0.8125rem", { lineHeight: "1.15rem" }],
+      },
+      borderRadius: {
+        lg: "0.75rem",
+        md: "0.5rem",
+        sm: "0.375rem",
+      },
+    },
   },
   plugins: [require("tailwindcss-animate")],
-} satisfies Config;
+} satisfies Config

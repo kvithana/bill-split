@@ -14,7 +14,7 @@ import {
 import type { DispatchResult } from "@/lib/client/bill-sync"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { MoneyInput, PersonAvatar, Segmented, Sheet, Stepper } from "./primitives"
+import { fieldClass, MoneyInput, PersonAvatar, Segmented, Sheet, Stepper } from "./primitives"
 
 type Method = "units" | "shares" | "exact" | "proportional" | "equal"
 
@@ -25,13 +25,13 @@ type Draft = {
 }
 
 const ITEM_HINTS: Record<string, string> = {
-  units: "Each person takes some of them. Anything nobody takes stays unclaimed.",
-  shares: "Everyone ticked splits the whole price. Use + to give someone a bigger share.",
-  exact: "Type what each person pays. Whatever is left stays unclaimed.",
+  units: "Say how many each person had. Any left over stay unclaimed.",
+  shares: "Everyone ticked splits the price. Use + to give someone a bigger share.",
+  exact: "Type what each person pays. Anything left stays unclaimed.",
 }
 
 const ADJUSTMENT_HINTS: Record<string, string> = {
-  proportional: "Everyone pays in line with what their items cost. Fair for tips and surcharges.",
+  proportional: "Each person pays in line with what their items cost. Fair for tips and surcharges.",
   equal: "Everyone on the bill pays the same.",
   shares: "Only the people you tick pay. Use + to give someone a bigger share.",
   exact: "Type what each person pays.",
@@ -133,15 +133,15 @@ export function SplitEditor({
   const methodOptions =
     kind === "item"
       ? [
-          ...(quantity > 1 ? [{ value: "units" as Method, label: `By qty (${quantity})`, hint: ITEM_HINTS.units }] : []),
+          ...(quantity > 1 ? [{ value: "units" as Method, label: "By count", hint: ITEM_HINTS.units }] : []),
           { value: "shares" as Method, label: "Shared", hint: ITEM_HINTS.shares },
-          { value: "exact" as Method, label: "Exact $", hint: ITEM_HINTS.exact },
+          { value: "exact" as Method, label: "Amounts", hint: ITEM_HINTS.exact },
         ]
       : [
           { value: "proportional" as Method, label: "By spend", hint: ADJUSTMENT_HINTS.proportional },
           { value: "equal" as Method, label: "Evenly", hint: ADJUSTMENT_HINTS.equal },
           { value: "shares" as Method, label: "Chosen", hint: ADJUSTMENT_HINTS.shares },
-          { value: "exact" as Method, label: "Exact $", hint: ADJUSTMENT_HINTS.exact },
+          { value: "exact" as Method, label: "Amounts", hint: ADJUSTMENT_HINTS.exact },
         ]
 
   const setPortion = (personId: string, n: number) =>
@@ -164,7 +164,7 @@ export function SplitEditor({
         return `${Math.min(claimedUnits, quantity)} of ${quantity} taken${unclaimed ? ` · ${formatCurrency(unclaimed)} unclaimed` : ""}`
       case "shares": {
         const n = Object.values(draft.portions).filter((x) => x > 0).length
-        return n === 0 ? "Nobody yet — tick who shared it" : `Split between ${n} ${n === 1 ? "person" : "people"}`
+        return n === 0 ? "Nobody yet. Tick who shared it." : `Split between ${n} ${n === 1 ? "person" : "people"}`
       }
       case "exact":
         return total - exactSum === 0 ? "Fully assigned" : `${formatCurrency(total - exactSum)} left to assign`
@@ -189,27 +189,74 @@ export function SplitEditor({
     } else setAddError(result.error)
   }
 
+  const personRow = (person: (typeof people)[number]) => {
+    const isMe = person.id === meId
+    const ticked = (draft.portions[person.id] ?? 0) > 0
+    const nameEl = (
+      <span className="flex min-w-0 items-baseline gap-1 text-base">
+        <span className="truncate">{person.name}</span>
+        {isMe && <span className="shrink-0 text-sm text-subtle">(you)</span>}
+      </span>
+    )
+    return (
+      <li key={person.id} className="flex min-h-[60px] items-center gap-3 py-2">
+        {draft.method === "shares" ? (
+          <button
+            type="button"
+            aria-pressed={ticked}
+            disabled={locked}
+            onClick={() => setPortion(person.id, ticked ? 0 : 1)}
+            className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+          >
+            <span className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 transition-colors", ticked ? "border-brand bg-brand text-white" : "border-line")}>
+              {ticked && <Check className="h-4 w-4" strokeWidth={3} />}
+            </span>
+            <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
+            {nameEl}
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
+            {nameEl}
+          </div>
+        )}
+
+        {draft.method === "units" && (
+          <Stepper label={`${person.name}'s quantity`} value={draft.portions[person.id] ?? 0} onChange={(n) => setPortion(person.id, n)} disabled={locked} />
+        )}
+        {draft.method === "shares" && ticked && (
+          <Stepper label={`${person.name}'s shares`} min={1} value={draft.portions[person.id] ?? 1} onChange={(n) => setPortion(person.id, n)} disabled={locked} />
+        )}
+        {draft.method === "exact" && (
+          <MoneyInput className="w-28" label={`${person.name}'s amount`} cents={draft.amounts[person.id] ?? null} onChange={(cents) => setAmount(person.id, cents)} />
+        )}
+        {draft.method !== "exact" && (
+          <span className={cn("w-[4.5rem] shrink-0 text-right text-[15px] tabular-nums", amountFor(person.id) === 0 ? "text-subtle/60" : "font-medium")}>
+            {formatCurrency(amountFor(person.id))}
+          </span>
+        )}
+      </li>
+    )
+  }
+
   return (
-    <Sheet title={name || (kind === "item" ? "Item" : "Charge")} subtitle={`${formatCurrency(total)}${kind === "item" && quantity > 1 ? ` · ${quantity} × ${formatCurrency(Math.round(total / quantity))}` : ""}`}>
+    <Sheet
+      title={name || (kind === "item" ? "Item" : "Charge")}
+      subtitle={`${formatCurrency(total)}${kind === "item" && quantity > 1 ? ` · ${quantity} at ${formatCurrency(Math.round(total / quantity))} each` : ""}`}
+    >
       {locked && (
-        <p className="mt-3 flex items-center gap-2 rounded-sm bg-gray-100 px-3 py-2 text-xs text-gray-600">
-          <Lock className="h-3.5 w-3.5" /> This bill is finalised, so splits are read-only.
+        <p className="mt-4 flex items-center gap-2 rounded-xl bg-zone px-4 py-3 text-[15px]">
+          <Lock className="h-4 w-4 shrink-0 text-brand-text" /> This bill is finalised, so splits are read-only.
         </p>
       )}
 
-      <div className="mt-4">
-        <Segmented
-          label="How to split"
-          value={draft.method}
-          options={methodOptions}
-          onChange={(method) => setDraft((d) => ({ ...d, method }))}
-          disabled={locked}
-        />
+      <div className="mt-5">
+        <Segmented label="How to split" value={draft.method} options={methodOptions} onChange={(method) => setDraft((d) => ({ ...d, method }))} disabled={locked} />
       </div>
 
       {draft.method === "shares" && receipt.people.length > 1 && !locked && (
         <div className="mt-3 flex gap-2">
-          <Button type="button" size="sm" variant="outline" onClick={() => selectEveryone(true)}>
+          <Button type="button" size="sm" variant="secondary" onClick={() => selectEveryone(true)}>
             Everyone
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={() => selectEveryone(false)}>
@@ -218,90 +265,50 @@ export function SplitEditor({
         </div>
       )}
 
-      <ul className="mt-3 max-h-[45dvh] divide-y divide-dashed divide-gray-200 overflow-y-auto" aria-label="People">
-        {people.length === 0 && <li className="py-4 text-center text-xs text-gray-500">Nobody on this bill yet — add someone below.</li>}
-        {people.map((person) => {
-          const isMe = person.id === meId
-          const ticked = (draft.portions[person.id] ?? 0) > 0
-          return (
-            <li key={person.id} className={cn("flex items-center gap-2 py-2", isMe && "bg-amber-50/60")}>
-              {draft.method === "shares" ? (
-                <button
-                  type="button"
-                  aria-pressed={ticked}
-                  disabled={locked}
-                  onClick={() => setPortion(person.id, ticked ? 0 : 1)}
-                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
-                >
-                  <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded border", ticked ? "border-black bg-black text-white" : "border-gray-300")}>
-                    {ticked && <Check className="h-3.5 w-3.5" />}
-                  </span>
-                  <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
-                  <span className="truncate text-sm">{person.name}{isMe && <span className="ml-1 text-xs text-gray-400">(you)</span>}</span>
-                </button>
-              ) : (
-                <div className="flex min-w-0 flex-1 items-center gap-2">
-                  <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
-                  <span className="truncate text-sm">{person.name}{isMe && <span className="ml-1 text-xs text-gray-400">(you)</span>}</span>
-                </div>
-              )}
-
-              {draft.method === "units" && (
-                <Stepper label={`${person.name}'s quantity`} value={draft.portions[person.id] ?? 0} onChange={(n) => setPortion(person.id, n)} disabled={locked} />
-              )}
-              {draft.method === "shares" && ticked && (
-                <Stepper label={`${person.name}'s shares`} min={1} value={draft.portions[person.id] ?? 1} onChange={(n) => setPortion(person.id, n)} disabled={locked} />
-              )}
-              {draft.method === "exact" && (
-                <MoneyInput
-                  className="w-24"
-                  label={`${person.name}'s amount`}
-                  cents={draft.amounts[person.id] ?? null}
-                  onChange={(cents) => setAmount(person.id, cents)}
-                />
-              )}
-
-              <span className={cn("w-16 shrink-0 text-right font-mono text-sm tabular-nums", amountFor(person.id) === 0 && "text-gray-300")}>
-                {formatCurrency(amountFor(person.id))}
-              </span>
-            </li>
-          )
-        })}
+      <ul className="mt-2 max-h-[42dvh] divide-y divide-line overflow-y-auto" aria-label="People">
+        {people.length === 0 && <li className="py-6 text-center text-[15px] text-subtle">Nobody on this bill yet. Add someone below.</li>}
+        {people.map(personRow)}
       </ul>
 
       {!locked && (
         <form
-          className="mt-2 flex items-center gap-2 border-t border-dashed border-gray-200 pt-3"
+          className="mt-1 flex items-center gap-2 border-t border-line pt-3"
           onSubmit={(e) => {
             e.preventDefault()
             handleAdd()
           }}
         >
-          <UserPlus className="h-4 w-4 shrink-0 text-gray-400" />
           <input
             aria-label="New person's name"
-            placeholder="Add someone…"
+            placeholder="Add someone"
             value={newName}
             maxLength={60}
+            enterKeyHint="done"
             onChange={(e) => {
               setNewName(e.target.value)
               setAddError(null)
             }}
-            className="h-9 min-w-0 flex-1 rounded-sm border border-gray-300 px-2 text-sm outline-none focus:ring-2 focus:ring-black/20"
+            className={fieldClass}
           />
-          <Button type="submit" size="sm" variant="outline" disabled={!newName.trim()}>
-            Add
+          <Button type="submit" variant="secondary" disabled={!newName.trim()}>
+            <UserPlus /> Add
           </Button>
         </form>
       )}
-      {addError && <p role="alert" className="mt-1 text-xs text-red-600">{addError}</p>}
+      {addError && (
+        <p role="alert" className="mt-2 text-sm text-danger-text">
+          {addError}
+        </p>
+      )}
 
-      <div className="mt-3 flex items-center justify-between border-t border-dashed border-gray-300 pt-3 text-xs">
-        <span className={cn(preview.error ? "text-red-600" : "text-gray-500")} role={preview.error ? "alert" : undefined}>
-          {preview.error ?? status}
-        </span>
-      </div>
-      {saveError && <p role="alert" className="mt-1 text-xs text-red-600">{saveError}</p>}
+      <p className={cn("mt-4 text-[15px]", preview.error ? "font-medium text-danger-text" : "text-subtle")} role={preview.error ? "alert" : undefined}>
+        {preview.error ?? status}
+      </p>
+      {saveError && (
+        <p role="alert" className="mt-1 text-sm text-danger-text">
+          {saveError}
+        </p>
+      )}
 
       <div className="mt-4 flex gap-2">
         <Button type="button" variant="ghost" className="flex-1" onClick={onClose}>

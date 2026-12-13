@@ -33,10 +33,10 @@ export function PersonAvatar({
     <span
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 items-center justify-center rounded-full font-mono font-bold text-white ring-2 ring-white",
-        size === "sm" && "h-5 w-5 text-[9px]",
-        size === "md" && "h-7 w-7 text-[11px]",
-        size === "lg" && "h-9 w-9 text-xs",
+        "inline-flex shrink-0 select-none items-center justify-center rounded-full font-semibold text-white",
+        size === "sm" && "h-7 w-7 text-xs",
+        size === "md" && "h-9 w-9 text-sm",
+        size === "lg" && "h-11 w-11 text-base",
         className
       )}
       style={{ backgroundColor: colorFor(people, personId) }}
@@ -46,7 +46,7 @@ export function PersonAvatar({
   )
 }
 
-/** − n + control. Large touch targets; never goes below `min`. */
+/** − n + control with 44px targets; never goes below `min`. */
 export function Stepper({
   value,
   onChange,
@@ -62,36 +62,30 @@ export function Stepper({
   label: string
   disabled?: boolean
 }) {
+  const button =
+    "flex h-11 w-11 items-center justify-center rounded-full bg-zone text-ink transition-colors hover:bg-zone/70 active:scale-95 disabled:opacity-30"
   return (
     <div className="flex items-center gap-1" role="group" aria-label={label}>
-      <button
-        type="button"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 transition hover:bg-gray-50 active:scale-95 disabled:opacity-30"
-        onClick={() => onChange(Math.max(min, value - 1))}
-        disabled={disabled || value <= min}
-        aria-label={`Less ${label}`}
-      >
-        <Minus className="h-4 w-4" />
+      <button type="button" className={button} onClick={() => onChange(Math.max(min, value - 1))} disabled={disabled || value <= min} aria-label={`Less ${label}`}>
+        <Minus className="h-[18px] w-[18px]" />
       </button>
-      <span className="w-7 text-center font-mono text-base font-bold tabular-nums" aria-live="polite">
+      <span className="w-8 text-center font-display text-lg font-semibold tabular-nums" aria-live="polite">
         {value}
       </span>
-      <button
-        type="button"
-        className="flex h-9 w-9 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-700 transition hover:bg-gray-50 active:scale-95 disabled:opacity-30"
-        onClick={() => onChange(Math.min(max, value + 1))}
-        disabled={disabled || value >= max}
-        aria-label={`More ${label}`}
-      >
-        <Plus className="h-4 w-4" />
+      <button type="button" className={button} onClick={() => onChange(Math.min(max, value + 1))} disabled={disabled || value >= max} aria-label={`More ${label}`}>
+        <Plus className="h-[18px] w-[18px]" />
       </button>
     </div>
   )
 }
 
+/** Shared look for text fields: 16px text so iOS doesn't zoom, 44px tall. */
+export const fieldClass =
+  "h-11 w-full rounded-lg border border-line bg-page px-3 text-base text-ink placeholder:text-subtle/70 outline-none transition-colors focus:border-brand focus:ring-2 focus:ring-brand/25 disabled:opacity-50"
+
 /**
  * A dollars field that keeps whatever the person is typing, and reports cents (or null
- * while the text isn't a valid amount). Re-syncs when the value changes from outside.
+ * while the text isn't an amount). Re-syncs when the value changes from outside.
  */
 export function MoneyInput({
   cents,
@@ -119,7 +113,7 @@ export function MoneyInput({
 
   return (
     <div className={cn("relative", className)}>
-      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 font-mono text-sm text-gray-400">$</span>
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-subtle">$</span>
       <input
         aria-label={label}
         aria-invalid={invalid || undefined}
@@ -135,10 +129,7 @@ export function MoneyInput({
         onBlur={() => {
           if (parsed !== null && !invalid) setText(centsToInput(parsed))
         }}
-        className={cn(
-          "h-9 w-full rounded-sm border bg-white pl-5 pr-2 text-right font-mono text-sm tabular-nums outline-none focus:ring-2 focus:ring-black/20",
-          invalid ? "border-red-400" : "border-gray-300"
-        )}
+        className={cn(fieldClass, "pl-7 text-right tabular-nums", invalid && "border-danger focus:border-danger focus:ring-danger/25")}
       />
     </div>
   )
@@ -161,7 +152,7 @@ export function Segmented<T extends string>({
   const active = options.find((o) => o.value === value)
   return (
     <div>
-      <div role="radiogroup" aria-label={label} aria-describedby={`${id}-hint`} className="flex rounded-md bg-gray-100 p-1">
+      <div role="radiogroup" aria-label={label} aria-describedby={`${id}-hint`} className="flex gap-1 rounded-xl bg-zone p-1">
         {options.map((option) => (
           <button
             key={option.value}
@@ -171,8 +162,8 @@ export function Segmented<T extends string>({
             disabled={disabled}
             onClick={() => onChange(option.value)}
             className={cn(
-              "flex-1 rounded px-2 py-1.5 text-xs font-medium transition",
-              option.value === value ? "bg-white text-black shadow-sm" : "text-gray-500 hover:text-gray-800"
+              "h-10 min-w-0 flex-1 truncate rounded-lg px-2 text-sm font-medium transition-colors",
+              option.value === value ? "bg-page text-ink shadow-sm" : "text-subtle hover:text-ink"
             )}
           >
             {option.label}
@@ -180,7 +171,7 @@ export function Segmented<T extends string>({
         ))}
       </div>
       {active?.hint && (
-        <p id={`${id}-hint`} className="mt-2 text-xs text-gray-500">
+        <p id={`${id}-hint`} className="mt-2 text-sm text-subtle">
           {active.hint}
         </p>
       )}
@@ -188,16 +179,17 @@ export function Segmented<T extends string>({
   )
 }
 
-export function Pill({ tone = "gray", children }: { tone?: "gray" | "green" | "amber" | "blue" | "black"; children: ReactNode }) {
+export type PillTone = "neutral" | "brand" | "solid" | "danger"
+
+export function Pill({ tone = "neutral", children }: { tone?: PillTone; children: ReactNode }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide",
-        tone === "gray" && "bg-gray-100 text-gray-600",
-        tone === "green" && "bg-green-100 text-green-800",
-        tone === "amber" && "bg-amber-100 text-amber-800",
-        tone === "blue" && "bg-blue-100 text-blue-800",
-        tone === "black" && "bg-black text-white"
+        "inline-flex h-6 items-center gap-1 whitespace-nowrap rounded-full px-2 text-xs font-medium",
+        tone === "neutral" && "bg-zone text-subtle",
+        tone === "brand" && "bg-brand/10 text-brand-text",
+        tone === "solid" && "bg-brand text-white",
+        tone === "danger" && "bg-danger/10 text-danger-text"
       )}
     >
       {children}
@@ -207,12 +199,22 @@ export function Pill({ tone = "gray", children }: { tone?: "gray" | "green" | "a
 
 export function Sheet({ title, subtitle, children }: { title: ReactNode; subtitle?: ReactNode; children: ReactNode }) {
   return (
-    <div className="font-mono">
-      <div className="border-b border-dashed border-gray-300 pb-3 pr-6">
-        <div className="text-base font-bold uppercase">{title}</div>
-        {subtitle && <div className="mt-0.5 text-xs text-gray-500">{subtitle}</div>}
+    <div className="min-w-0">
+      <div className="pr-10">
+        <div className="font-display text-[22px] font-semibold leading-tight">{title}</div>
+        {subtitle && <div className="mt-1 text-[15px] text-subtle">{subtitle}</div>}
       </div>
       {children}
+    </div>
+  )
+}
+
+/** Small section heading: sentence case, not tracked capitals. */
+export function SectionTitle({ children, aside }: { children: ReactNode; aside?: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <h2 className="font-display text-lg font-semibold">{children}</h2>
+      {aside && <span className="text-sm text-subtle">{aside}</span>}
     </div>
   )
 }

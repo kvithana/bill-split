@@ -10,7 +10,7 @@ interface EmptyStateProps {
 }
 
 export function EmptyState({
-  icon = <Receipt className="w-12 h-12 text-gray-400" />,
+  icon = <Receipt className="h-10 w-10 text-brand-text" />,
   title,
   description,
   delay = 0,
@@ -23,9 +23,9 @@ export function EmptyState({
       transition={{ delay }}
       className="flex flex-col items-center justify-center text-center w-full h-full"
     >
-      <div className="rounded-full bg-gray-100 p-4 mb-4">{icon}</div>
-      <h3 className="text-lg font-semibold text-gray-900 mb-1 font-mono">{title}</h3>
-      {description && <p className="text-sm text-gray-500 max-w-sm font-mono">{description}</p>}
+      <div className="mb-4 rounded-full bg-zone p-4">{icon}</div>
+      <h2 className="mb-1 font-display text-[22px] font-semibold">{title}</h2>
+      {description && <p className="max-w-sm text-base text-subtle">{description}</p>}
     </motion.div>
   )
 }

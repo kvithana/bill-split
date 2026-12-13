@@ -11,7 +11,8 @@ import { generateId } from "@/lib/id"
 import { getIdentity, getNameHint, setIdentity } from "@/lib/client/identity"
 import { EmptyState } from "@/components/empty-state"
 import { Button } from "@/components/ui/button"
-import { BillScreen } from "./bill-screen"
+import { BillScreen, type Notify } from "./bill-screen"
+import { ToastAction } from "@/components/ui/toast"
 import { JoinScreen } from "./join-screen"
 
 /**
@@ -19,8 +20,16 @@ import { JoinScreen } from "./join-screen"
  * (or not at all with a personal `?as=` link); the answer is remembered on this device.
  */
 export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?: string | null }) {
-  const notify = useCallback((message: string, tone: "error" | "info" = "info") => {
-    toast({ title: message, variant: tone === "error" ? "destructive" : "default" })
+  const notify = useCallback<Notify>((message, tone = "info", undo) => {
+    const t = toast({
+      title: message,
+      variant: tone === "error" ? "destructive" : "default",
+      action: undo ? (
+        <ToastAction altText="Undo" onClick={() => (undo(), t.dismiss())}>
+          Undo
+        </ToastAction>
+      ) : undefined,
+    })
   }, [])
   const bill = useBill(source, { onError: (message) => notify(message, "error") })
 
@@ -53,17 +62,24 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
 
   if (bill.status === "loading") {
     return (
-      <div className="flex min-h-dvh items-center justify-center">
-        <EmptyState icon={<Loader2 className="h-12 w-12 animate-spin text-gray-400" />} title="Loading bill…" delay={0.3} />
+      <div className="min-h-dvh bg-page" aria-busy>
+        <div className="h-44 bg-brand-strip" />
+        <div className="flex items-center justify-center gap-2 py-16 text-[15px] text-subtle">
+          <Loader2 className="h-5 w-5 animate-spin" /> Loading bill…
+        </div>
       </div>
     )
   }
 
   if (bill.status === "missing") {
     return (
-      <div className="flex min-h-dvh flex-col items-center justify-center gap-4 px-6">
-        <EmptyState icon={<AlertCircle className="h-12 w-12 text-gray-400" />} title="Bill not found" description={bill.message} />
-        <Button asChild variant="outline">
+      <div className="flex min-h-dvh flex-col items-center justify-center gap-6 bg-page px-6 text-center">
+        <EmptyState
+          icon={<AlertCircle className="h-10 w-10 text-brand-text" />}
+          title="Bill not found"
+          description={bill.message}
+        />
+        <Button asChild variant="secondary">
           <Link href="/">Back to my bills</Link>
         </Button>
       </div>
@@ -75,23 +91,21 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
   const needsJoin = bill.role === "guest" && !me && !justLooking
   if (needsJoin) {
     return (
-      <div className="mx-auto min-h-dvh max-w-md bg-white px-4 py-8 shadow-sm">
-        <JoinScreen
-          receipt={bill.receipt}
-          split={split}
-          suggestedId={invitedAs}
-          nameHint={getNameHint()}
-          onPick={setMe}
-          onCreate={(name) => {
-            const person = { id: generateId(), name: name.trim() }
-            const result = bill.dispatch({ type: "person.add", person })
-            if (!result.ok) return { ok: false, error: result.error }
-            setMe(person)
-            return { ok: true }
-          }}
-          onSkip={() => setJustLooking(true)}
-        />
-      </div>
+      <JoinScreen
+        receipt={bill.receipt}
+        split={split}
+        suggestedId={invitedAs}
+        nameHint={getNameHint()}
+        onPick={setMe}
+        onCreate={(name) => {
+          const person = { id: generateId(), name: name.trim() }
+          const result = bill.dispatch({ type: "person.add", person })
+          if (!result.ok) return { ok: false, error: result.error }
+          setMe(person)
+          return { ok: true }
+        }}
+        onSkip={() => setJustLooking(true)}
+      />
     )
   }
 

@@ -17,11 +17,11 @@ export function Toaster() {
     <ToastProvider>
       {toasts.map(function ({ id, title, description, action, ...props }) {
         return (
-          <Toast className="rounded-none" key={id} {...props}>
+          <Toast key={id} {...props}>
             <div className="grid gap-1">
-              {title && <ToastTitle className="font-mono">{title}</ToastTitle>}
+              {title && <ToastTitle className="text-[15px] font-medium">{title}</ToastTitle>}
               {description && (
-                <ToastDescription className="font-mono">{description}</ToastDescription>
+                <ToastDescription className="text-sm opacity-90">{description}</ToastDescription>
               )}
             </div>
             {action}

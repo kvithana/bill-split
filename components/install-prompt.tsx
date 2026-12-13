@@ -33,50 +33,33 @@ export function InstallPrompt() {
     return null
   }
 
+  const chip = "inline-flex h-7 items-center gap-1 rounded-md bg-page px-2 text-sm text-ink"
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: 1 }}
-      className="relative flex flex-col items-center gap-3 p-4 rounded-lg border border-gray-200 bg-gray-50/50 backdrop-blur-sm"
+      className="relative w-full rounded-2xl bg-zone p-4 pr-12"
     >
-      <button
-        onClick={handleDismiss}
-        className="absolute top-2 right-2 p-1 text-gray-400 hover:text-gray-600"
-        aria-label="Dismiss"
-      >
-        <X className="w-4 h-4" />
+      <button onClick={handleDismiss} className="absolute right-1 top-1 flex h-11 w-11 items-center justify-center rounded-full text-subtle hover:bg-page/60" aria-label="Dismiss">
+        <X className="h-5 w-5" />
       </button>
-
-      <div className="flex items-center gap-2 text-sm font-mono text-gray-600 mt-1">
-        <Download className="w-4 h-4" />
-        <span>Install app</span>
-      </div>
-
-      <p className="text-xs text-gray-500">Store receipts locally & access them offline</p>
-
-      {isIOS ? (
-        <div className="flex items-center gap-2 text-xs text-gray-500">
-          <span>Tap</span>
-          <div className="flex items-center gap-1 px-2 py-1 bg-white rounded-md border border-gray-200">
-            <Share className="w-3 h-3" />
-          </div>
-          <span>then</span>
-          <div className="flex items-center gap-1 px-2 py-1 bg-white rounded-md border border-gray-200">
-            <Plus className="w-3 h-3" />
-            <span className="whitespace-nowrap">Add to Home Screen</span>
-          </div>
-        </div>
-      ) : (
-        <div className="flex items-center gap-2 text-xs text-gray-500">
-          <span>Click</span>
-          <div className="flex items-center gap-1 px-2 py-1 bg-white rounded-md border border-gray-200">
-            <Download className="w-3 h-3" />
-            <span>Install</span>
-          </div>
-          <span>in browser menu</span>
-        </div>
-      )}
+      <p className="flex items-center gap-2 text-base font-medium">
+        <Download className="h-[18px] w-[18px] text-brand-text" /> Install the app
+      </p>
+      <p className="mt-1 text-[15px] text-subtle">Keep your bills on this device and open them offline.</p>
+      <p className="mt-3 flex flex-wrap items-center gap-2 text-[15px] text-subtle">
+        {isIOS ? (
+          <>
+            Tap <span className={chip}><Share className="h-4 w-4" /></span> then
+            <span className={chip}><Plus className="h-4 w-4" /> Add to Home Screen</span>
+          </>
+        ) : (
+          <>
+            Choose <span className={chip}><Download className="h-4 w-4" /> Install</span> in your browser menu
+          </>
+        )}
+      </p>
     </motion.div>
   )
 }

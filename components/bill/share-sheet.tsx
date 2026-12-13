@@ -88,24 +88,25 @@ export function ShareSheet({
   }
 
   if (!isShared || !link) {
+    const points = [
+      [Link2, "You get a link for the group chat. No app or sign-up needed to open it."],
+      [Users, "Everyone taps what they had, and sees each other's changes live."],
+      [RefreshCw, "Anyone with the link can claim. You can reset it to shut out old copies."],
+    ] as const
     return (
       <Sheet title="Share this bill" subtitle="Let everyone claim their own items">
-        <ul className="mt-4 space-y-3 text-sm">
-          <li className="flex gap-3">
-            <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
-            <span>You get a link to send to the group — no app or sign-up needed to open it.</span>
-          </li>
-          <li className="flex gap-3">
-            <Users className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
-            <span>People tap what they had; everyone sees changes live and their share updates as they go.</span>
-          </li>
-          <li className="flex gap-3">
-            <RefreshCw className="mt-0.5 h-4 w-4 shrink-0 text-gray-500" />
-            <span>Anyone with the link can view and claim. You can reset the link at any time to shut out old copies.</span>
-          </li>
+        <ul className="mt-5 space-y-4">
+          {points.map(([Icon, text]) => (
+            <li key={text} className="flex gap-3 text-base">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-zone text-brand-text">
+                <Icon className="h-[18px] w-[18px]" />
+              </span>
+              <span className="pt-1.5">{text}</span>
+            </li>
+          ))}
         </ul>
-        <Button className="mt-5 w-full" onClick={create} disabled={busy !== null || role !== "owner"}>
-          {busy === "create" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Link2 className="h-4 w-4" />}
+        <Button size="lg" className="mt-6 w-full" onClick={create} disabled={busy !== null || role !== "owner"}>
+          {busy === "create" ? <Loader2 className="animate-spin" /> : <Link2 />}
           {busy === "create" ? "Creating link…" : "Create share link"}
         </Button>
       </Sheet>
@@ -115,42 +116,46 @@ export function ShareSheet({
   const others = receipt.people.filter((p) => p.id !== meId)
 
   return (
-    <Sheet title="Share this bill" subtitle="Anyone with this link can claim items">
-      <div className="mt-4 flex items-center gap-2 rounded-md border border-dashed border-gray-300 bg-gray-50 p-2">
-        <input
-          readOnly
-          aria-label="Share link"
-          value={link}
-          onFocus={(e) => e.currentTarget.select()}
-          className="min-w-0 flex-1 bg-transparent font-mono text-xs text-gray-700 outline-none"
-        />
-      </div>
+    <Sheet title="Invite people" subtitle="Anyone with this link can claim items">
+      <input
+        readOnly
+        aria-label="Share link"
+        value={link}
+        onFocus={(e) => e.currentTarget.select()}
+        className="mt-5 h-12 w-full truncate rounded-xl bg-zone px-4 text-base text-ink outline-none focus:ring-2 focus:ring-brand/30"
+      />
 
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className={cn("mt-3 grid gap-2", canNativeShare ? "grid-cols-2" : "grid-cols-1")}>
         {canNativeShare && (
-          <Button onClick={() => nativeShare(link)}>
-            <Share2 className="h-4 w-4" /> Share…
+          <Button size="lg" onClick={() => nativeShare(link)}>
+            <Share2 /> Share…
           </Button>
         )}
-        <Button variant={canNativeShare ? "outline" : "default"} className={cn(!canNativeShare && "col-span-2")} onClick={() => copy("main", `${message} ${link}`)}>
-          {copied === "main" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+        <Button size="lg" variant={canNativeShare ? "secondary" : "default"} onClick={() => copy("main", `${message} ${link}`)}>
+          {copied === "main" ? <Check /> : <Copy />}
           {copied === "main" ? "Copied" : "Copy link"}
         </Button>
       </div>
 
       {others.length > 0 && (
-        <div className="mt-5">
-          <div className="text-[11px] uppercase tracking-wide text-gray-500">Personal links</div>
-          <p className="mt-0.5 text-xs text-gray-500">Opens straight to their name — no “who are you?” step.</p>
-          <ul className="mt-2 divide-y divide-dashed divide-gray-200">
+        <div className="mt-6">
+          <h3 className="font-display text-lg font-semibold">Personal links</h3>
+          <p className="mt-0.5 text-[15px] text-subtle">Opens straight to their name, so they skip the “who are you?” step.</p>
+          <ul className="mt-2 divide-y divide-line">
             {others.map((person) => {
               const personal = shareUrl(receipt.shareKey!, { as: person.id })
               return (
-                <li key={person.id} className="flex items-center gap-2 py-1.5">
+                <li key={person.id} className="flex min-h-[56px] items-center gap-3 py-1.5">
                   <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
-                  <span className="min-w-0 flex-1 truncate text-sm">{person.name}</span>
-                  <Button size="sm" variant="ghost" onClick={() => copy(person.id, `${person.name}, ${message.charAt(0).toLowerCase()}${message.slice(1)} ${personal}`)} aria-label={`Copy ${person.name}'s link`}>
-                    {copied === person.id ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                  <span className="min-w-0 flex-1 truncate text-base">{person.name}</span>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-brand-text"
+                    onClick={() => copy(person.id, `${person.name}, ${message.charAt(0).toLowerCase()}${message.slice(1)} ${personal}`)}
+                    aria-label={`Copy ${person.name}'s link`}
+                  >
+                    {copied === person.id ? <Check /> : <Copy />}
                     {copied === person.id ? "Copied" : "Copy"}
                   </Button>
                 </li>
@@ -161,23 +166,23 @@ export function ShareSheet({
       )}
 
       {role === "owner" && (
-        <div className="mt-5 border-t border-dashed border-gray-300 pt-3">
+        <div className="mt-6 border-t border-line pt-4">
           {confirmReset ? (
-            <div className="rounded-md bg-amber-50 p-3 text-xs text-amber-900">
+            <div className="rounded-xl bg-danger/10 p-4 text-[15px]">
               <p>The current link will stop working for everyone. You&apos;ll need to send the new one around.</p>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-3 flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setConfirmReset(false)}>
                   Keep link
                 </Button>
                 <Button size="sm" variant="destructive" onClick={reset} disabled={busy !== null}>
-                  {busy === "reset" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Reset link
+                  {busy === "reset" && <Loader2 className="animate-spin" />} Reset link
                 </Button>
               </div>
             </div>
           ) : (
-            <button type="button" onClick={() => setConfirmReset(true)} className="text-xs text-gray-500 underline decoration-dotted underline-offset-2 hover:text-gray-800">
-              Reset link (stops the old one working)
-            </button>
+            <Button variant="ghost" size="sm" className="-ml-3 text-subtle" onClick={() => setConfirmReset(true)}>
+              <RefreshCw /> Reset link
+            </Button>
           )}
         </div>
       )}

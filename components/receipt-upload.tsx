@@ -189,52 +189,28 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
   )
 
   return (
-    <div className="relative w-full max-w-xl mx-auto px-4 -mt-16">
+    <div className="mx-auto w-full max-w-2xl px-4 pb-10 pt-6">
       <AnimatePresence mode="wait">
         {importState === "initial" && (
-          <motion.div
-            key="initial"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className={`flex w-full h-full min-h-[500px] border-2 border-dashed rounded-lg relative group transition-colors ${
-              isDragActive ? "border-gray-400 bg-gray-50/80" : "border-gray-200 bg-gray-50/50"
-            }`}
-          >
+          <motion.div key="initial" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div
               {...getRootProps()}
-              className="w-full h-full flex flex-col items-center justify-center"
+              className={`flex min-h-[340px] flex-col items-center justify-center rounded-2xl border-2 p-6 text-center transition-colors ${
+                isDragActive ? "border-brand bg-brand/10" : "border-transparent bg-zone"
+              }`}
             >
               <input {...getInputProps()} />
-              <Upload
-                className={`md:block hidden w-16 h-16 mb-6 transition-transform ${
-                  isDragActive ? "text-gray-400 scale-110" : "text-gray-300 group-hover:scale-110"
-                }`}
-              />
-              <ImageUp className="md:hidden w-16 h-16 mb-6 text-gray-300 " />
-              <p className="text-sm text-gray-500 font-mono text-center">
-                {isDragActive ? "Drop it! Yum yum." : "Drop in a receipt to get started"}
-              </p>
-              <div className="flex gap-2 mt-4">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={handleCameraClick}
-                  className="font-mono"
-                >
-                  <Camera className="w-4 h-4 mr-2" />
-                  Camera
+              <span className="flex h-16 w-16 items-center justify-center rounded-full bg-page text-brand-text">
+                <ImageUp className="h-8 w-8" />
+              </span>
+              <p className="mt-4 font-display text-[22px] font-semibold">{isDragActive ? "Drop it here" : "Add the receipt"}</p>
+              <p className="mt-1 max-w-xs text-base text-subtle">A clear, flat photo works best. You can fix anything we misread.</p>
+              <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
+                <Button size="lg" type="button" onClick={handleCameraClick}>
+                  <Camera /> Take a photo
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  type="button"
-                  onClick={handleBrowseClick}
-                  className="font-mono"
-                >
-                  <Upload className="w-4 h-4 mr-2" />
-                  Browse
+                <Button size="lg" variant="outline" type="button" onClick={handleBrowseClick}>
+                  <Upload /> Choose a photo
                 </Button>
               </div>
             </div>
@@ -247,32 +223,14 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="relative min-h-[500px] rounded-lg overflow-hidden"
+            className="relative min-h-[340px] overflow-hidden rounded-2xl bg-zone"
+            aria-live="polite"
           >
-            {previewImage && (
-              <motion.img
-                src={previewImage}
-                alt="Receipt preview"
-                className="w-full h-full object-contain absolute inset-0"
-                initial={{ scale: 1.1, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-              />
-            )}
-            <div className="absolute inset-0 bg-white/90 backdrop-blur-sm flex flex-col items-center justify-center">
-              <div className="h-16 w-16 border-4 border-gray-200 border-t-gray-600 rounded-full animate-spin" />
-              <p className="text-sm text-gray-600 font-mono mt-6">
-                {importState === "uploading" ? "Uploading" : "Processing"}
-              </p>
-              <div className="flex space-x-2 mt-2">
-                {[...Array(3)].map((_, i) => (
-                  <motion.div
-                    key={i}
-                    className="w-1.5 h-1.5 bg-gray-400 rounded-full"
-                    animate={{ opacity: [0.3, 1, 0.3] }}
-                    transition={{ duration: 1.5, delay: i * 0.2, repeat: Infinity }}
-                  />
-                ))}
-              </div>
+            {previewImage && <img src={previewImage} alt="" className="absolute inset-0 h-full w-full object-contain opacity-30" />}
+            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <div className="h-12 w-12 animate-spin rounded-full border-4 border-line border-t-brand" />
+              <p className="mt-5 font-display text-[22px] font-semibold">{importState === "uploading" ? "Uploading photo…" : "Reading the receipt…"}</p>
+              <p className="mt-1 text-base text-subtle">{importState === "uploading" ? "This takes a moment." : "Finding items, prices, tax and tip."}</p>
             </div>
           </motion.div>
         )}
@@ -280,57 +238,50 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
         {importState === "done" && (
           <motion.div
             key="done"
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 1.1 }}
-            className="flex flex-col items-center justify-center min-h-[500px] rounded-lg bg-green-50"
+            className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl bg-brand text-center text-white"
+            aria-live="polite"
           >
-            <CheckCircle className="w-16 h-16 text-green-600 mb-6" />
-            <p className="text-green-600 font-mono">Receipt processed successfully!</p>
+            <CheckCircle className="h-14 w-14" />
+            <p className="mt-4 font-display text-[22px] font-semibold">Got it</p>
+            <p className="mt-1 text-base text-white/85">Opening your bill…</p>
           </motion.div>
         )}
 
         {importState === "error" && (
           <motion.div
             key="error"
-            initial={{ opacity: 0, scale: 0.9 }}
+            initial={{ opacity: 0, scale: 0.98 }}
             animate={{ opacity: 1, scale: 1 }}
-            className="flex flex-col items-center justify-center min-h-[500px] rounded-lg bg-red-50"
+            className="flex min-h-[340px] flex-col items-center justify-center rounded-2xl bg-danger/10 p-6 text-center"
+            role="alert"
           >
-            <X className="w-16 h-16 text-red-600 mb-6" />
-            <p className="text-red-600 font-mono mb-4">Failed to read receipt</p>
-            <Button
-              variant="outline"
-              onClick={() => setImportState("initial")}
-              className="font-mono"
-            >
-              Try Again
+            <X className="h-12 w-12 text-danger-text" />
+            <p className="mt-4 font-display text-[22px] font-semibold">We couldn&apos;t read that receipt</p>
+            <p className="mt-1 text-base text-subtle">Try a sharper photo with the whole receipt in frame.</p>
+            <Button size="lg" variant="outline" className="mt-6" onClick={() => setImportState("initial")}>
+              Try again
             </Button>
           </motion.div>
         )}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {importState === "initial" && !hasReceipts && (
-          <motion.div
-            className="mt-10 flex justify-center"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
+      {importState === "initial" && !hasReceipts && (
+        <div className="mt-6 text-center">
+          <Button
+            variant="ghost"
+            className="text-brand-text"
+            onClick={() => {
+              putReceipt(DEMO_RECEIPT)
+              setImportState("done")
+              setTimeout(() => onDone(DEMO_RECEIPT.id), 1200)
+            }}
           >
-            <button
-              onClick={() => {
-                putReceipt(DEMO_RECEIPT)
-                setImportState("done")
-                setTimeout(() => onDone(DEMO_RECEIPT.id), 1500)
-              }}
-              className="text-xs text-gray-400 hover:text-gray-600 font-mono underline underline-offset-4"
-            >
-              Click here to try a demo receipt!
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            No receipt handy? Try a demo bill
+          </Button>
+        </div>
+      )}
     </div>
   )
 }

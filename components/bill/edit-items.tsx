@@ -9,7 +9,7 @@ import { formatCurrency } from "@/lib/money"
 import { generateId } from "@/lib/id"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { MoneyInput } from "./primitives"
+import { fieldClass, MoneyInput, SectionTitle } from "./primitives"
 
 type ItemDraft = { id: string; name: string; quantity: string; cents: number | null; isNew?: boolean }
 type AdjustmentDraft = { id: string; name: string; cents: number | null; isNew?: boolean }
@@ -121,69 +121,67 @@ export function EditItems({
   }
 
   if (locked) {
-    return <p className="px-3 py-8 text-center text-sm text-gray-500">This bill is finalised. Reopen splits on the Summary tab to edit items.</p>
+    return <p className="px-4 py-10 text-center text-base text-subtle">This bill is finalised. Reopen splits from Summary to edit items.</p>
   }
 
   return (
-    <div className="space-y-5 px-3 py-3 font-mono">
-      <section className="grid grid-cols-2 gap-2">
-        <label className="text-[11px] uppercase tracking-wide text-gray-500">
+    <div className="space-y-8 px-4 pb-10 pt-5">
+      <section className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <label className="block text-[15px] font-medium">
           Venue
           <input
             value={draft.businessName}
             maxLength={80}
             onChange={(e) => setDraft((d) => ({ ...d, businessName: e.target.value }))}
-            className="mt-1 h-9 w-full rounded-sm border border-gray-300 px-2 text-sm normal-case tracking-normal text-black outline-none focus:ring-2 focus:ring-black/20"
+            className={cn(fieldClass, "mt-1.5 font-normal")}
           />
         </label>
-        <label className="text-[11px] uppercase tracking-wide text-gray-500">
+        <label className="block text-[15px] font-medium">
           Bill name
           <input
             value={draft.billName}
             maxLength={80}
             placeholder="e.g. Friday dinner"
             onChange={(e) => setDraft((d) => ({ ...d, billName: e.target.value }))}
-            className="mt-1 h-9 w-full rounded-sm border border-gray-300 px-2 text-sm normal-case tracking-normal text-black outline-none focus:ring-2 focus:ring-black/20"
+            className={cn(fieldClass, "mt-1.5 font-normal")}
           />
         </label>
       </section>
 
       <section aria-label="Edit items">
-        <div className="grid grid-cols-[1fr_3rem_6rem_2rem] gap-1.5 pb-1 text-[11px] uppercase tracking-wide text-gray-500">
-          <span>Item</span>
+        <SectionTitle>Items</SectionTitle>
+        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_3.5rem_6.5rem_2.75rem] gap-2 pb-1.5 text-sm text-subtle">
+          <span>Name</span>
           <span className="text-center">Qty</span>
           <span className="text-right">Price</span>
           <span />
         </div>
-        <ul className="space-y-1.5">
+        <ul className="space-y-2">
           {draft.items.map((row, index) => (
-            <li key={row.id} className={cn("grid grid-cols-[1fr_3rem_6rem_2rem] items-center gap-1.5", showProblems && problemIds.has(row.id) && "rounded-sm ring-2 ring-red-300")}>
+            <li key={row.id} className={cn("grid grid-cols-[minmax(0,1fr)_3.5rem_6.5rem_2.75rem] items-center gap-2", showProblems && problemIds.has(row.id) && "rounded-lg ring-2 ring-danger/40 ring-offset-2 ring-offset-page")}>
               <input
                 aria-label={`Item ${index + 1} name`}
                 value={row.name}
                 maxLength={120}
                 placeholder="Item name"
                 onChange={(e) => updateItem(row.id, { name: e.target.value })}
-                className="h-9 min-w-0 rounded-sm border border-gray-300 px-2 text-sm outline-none focus:ring-2 focus:ring-black/20"
+                className={fieldClass}
               />
               <input
                 aria-label={`Item ${index + 1} quantity`}
                 inputMode="decimal"
                 value={row.quantity}
                 onChange={(e) => updateItem(row.id, { quantity: e.target.value })}
-                className={cn(
-                  "h-9 rounded-sm border px-1 text-center text-sm tabular-nums outline-none focus:ring-2 focus:ring-black/20",
-                  parseQuantity(row.quantity) === null ? "border-red-400" : "border-gray-300"
-                )}
+                className={cn(fieldClass, "px-1 text-center tabular-nums", parseQuantity(row.quantity) === null && "border-danger")}
               />
               <MoneyInput label={`Item ${index + 1} price`} cents={row.cents} onChange={(cents) => updateItem(row.id, { cents })} />
               <button
                 type="button"
                 aria-label={`Remove ${row.name || `item ${index + 1}`}`}
                 onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((i) => i.id !== row.id) }))}
-                className="flex h-9 w-8 items-center justify-center text-gray-400 hover:text-red-600"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-danger/10 hover:text-danger-text"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-[18px] w-[18px]" />
               </button>
             </li>
           ))}
@@ -191,35 +189,35 @@ export function EditItems({
         <Button
           variant="ghost"
           size="sm"
-          className="mt-2"
+          className="-ml-3 mt-2 text-brand-text"
           onClick={() => setDraft((d) => ({ ...d, items: [...d.items, { id: generateId(), name: "", quantity: "1", cents: null, isNew: true }] }))}
         >
-          <Plus className="h-4 w-4" /> Add item
+          <Plus /> Add item
         </Button>
       </section>
 
-      <section aria-label="Edit charges and discounts" className="border-t border-dashed border-gray-300 pt-3">
-        <div className="text-[11px] uppercase tracking-wide text-gray-500">Tax, tip, fees & discounts</div>
-        <p className="text-[11px] text-gray-400">Use a negative amount for a discount.</p>
-        <ul className="mt-2 space-y-1.5">
+      <section aria-label="Edit charges and discounts">
+        <SectionTitle>Tax, tips, fees and discounts</SectionTitle>
+        <p className="mt-1 text-[15px] text-subtle">Use a negative amount for a discount.</p>
+        <ul className="mt-3 space-y-2">
           {draft.adjustments.map((row, index) => (
-            <li key={row.id} className={cn("grid grid-cols-[1fr_6rem_2rem] items-center gap-1.5", showProblems && problemIds.has(row.id) && "rounded-sm ring-2 ring-red-300")}>
+            <li key={row.id} className={cn("grid grid-cols-[minmax(0,1fr)_6.5rem_2.75rem] items-center gap-2", showProblems && problemIds.has(row.id) && "rounded-lg ring-2 ring-danger/40 ring-offset-2 ring-offset-page")}>
               <input
                 aria-label={`Charge ${index + 1} name`}
                 value={row.name}
                 maxLength={120}
                 placeholder="e.g. Tip"
                 onChange={(e) => updateAdjustment(row.id, { name: e.target.value })}
-                className="h-9 min-w-0 rounded-sm border border-gray-300 px-2 text-sm outline-none focus:ring-2 focus:ring-black/20"
+                className={fieldClass}
               />
               <MoneyInput label={`Charge ${index + 1} amount`} cents={row.cents} onChange={(cents) => updateAdjustment(row.id, { cents })} />
               <button
                 type="button"
                 aria-label={`Remove ${row.name || `charge ${index + 1}`}`}
                 onClick={() => setDraft((d) => ({ ...d, adjustments: d.adjustments.filter((a) => a.id !== row.id) }))}
-                className="flex h-9 w-8 items-center justify-center text-gray-400 hover:text-red-600"
+                className="flex h-11 w-11 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-danger/10 hover:text-danger-text"
               >
-                <Trash2 className="h-4 w-4" />
+                <Trash2 className="h-[18px] w-[18px]" />
               </button>
             </li>
           ))}
@@ -227,36 +225,35 @@ export function EditItems({
         <Button
           variant="ghost"
           size="sm"
-          className="mt-2"
+          className="-ml-3 mt-2 text-brand-text"
           onClick={() => setDraft((d) => ({ ...d, adjustments: [...d.adjustments, { id: generateId(), name: "", cents: null, isNew: true }] }))}
         >
-          <Plus className="h-4 w-4" /> Add tax, tip or discount
+          <Plus /> Add tax, tip or discount
         </Button>
       </section>
 
-      <section className="border-t border-dashed border-gray-300 pt-3 text-sm">
-        <div className="flex justify-between font-bold">
-          <span>New total</span>
-          <span className="tabular-nums">{formatCurrency(total)}</span>
+      <section className="rounded-2xl bg-zone p-4 text-[15px]">
+        <div className="flex items-baseline justify-between">
+          <span className="font-display text-lg font-semibold">New total</span>
+          <span className="font-display text-xl font-semibold tabular-nums">{formatCurrency(total)}</span>
         </div>
         {mismatch && (
-          <p className="mt-1 text-xs text-amber-700">
-            The receipt says {formatCurrency(printed)} ({total > printed ? "+" : "−"}
-            {formatCurrency(Math.abs(total - printed))}). Check for a missed or doubled line.
+          <p className="mt-2 text-[15px] text-subtle">
+            The receipt says {formatCurrency(printed)}, which is {formatCurrency(Math.abs(total - printed))} {total > printed ? "less" : "more"}. Check for a missed or doubled line.
           </p>
         )}
         {removedWithClaims.length > 0 && (
-          <p className="mt-2 text-xs text-amber-700">
+          <p className="mt-2 text-[15px] text-subtle">
             Removing {removedWithClaims.map((l) => l.name || "an untitled line").join(", ")} also removes what people claimed on {removedWithClaims.length === 1 ? "it" : "them"}.
           </p>
         )}
         {showProblems && problems.length > 0 && (
-          <p role="alert" className="mt-2 text-xs text-red-600">
+          <p role="alert" className="mt-2 text-[15px] font-medium text-danger-text">
             {problems[0].message}
           </p>
         )}
         {error && (
-          <p role="alert" className="mt-2 text-xs text-red-600">
+          <p role="alert" className="mt-2 text-[15px] font-medium text-danger-text">
             {error}
           </p>
         )}

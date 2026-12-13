@@ -1,77 +1,38 @@
 "use client"
 
-import { CreateCard } from "@/components/create-card"
+import Link from "next/link"
+import { Camera } from "lucide-react"
 import { ReceiptListLoader } from "@/components/receipt-list-loader"
-import { motion, AnimatePresence } from "framer-motion"
-import { useEffect, useState } from "react"
-import { useRouter } from "next/navigation"
 import { InstallPrompt } from "@/components/install-prompt"
 
 export default function Home() {
-  const [isExiting, setIsExiting] = useState(false)
-  const [hasSeenIntro, setHasSeenIntro] = useState(true)
-  const router = useRouter()
-
-  useEffect(() => {
-    const hasSeenIntro = sessionStorage.getItem("hasSeenIntro")
-    setHasSeenIntro(!!hasSeenIntro)
-    if (!hasSeenIntro) {
-      sessionStorage.setItem("hasSeenIntro", "true")
-    }
-  }, [])
-
-  const handleCreate = () => {
-    setIsExiting(true)
-    setTimeout(() => {
-      router.push("/create")
-    }, 500)
-  }
-
-  const handleOpen = (href: string) => {
-    setIsExiting(true)
-    setTimeout(() => {
-      router.push(href)
-    }, 500)
-  }
-
   return (
-    <AnimatePresence>
-      {!isExiting && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="flex flex-col items-center min-h-screen p-6 md:pb-20 gap-8 font-[family-name:var(--font-geist-sans)]"
-        >
-          <motion.header
-            initial={{ opacity: 0, y: hasSeenIntro ? 0 : -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: hasSeenIntro ? 0.3 : 0.8, delay: hasSeenIntro ? 0 : 0.2 }}
-            className="w-full max-w-md mx-auto text-center space-y-4 pt-8"
+    <div className="flex min-h-dvh flex-col bg-page">
+      <header className="bg-brand-strip text-white">
+        <div className="mx-auto max-w-2xl px-4 pb-8 pt-[max(3rem,env(safe-area-inset-top))]">
+          <h1 className="font-display text-[44px] font-semibold leading-[1.05]">
+            Split <span className="text-white/50">{"//"}</span> it
+          </h1>
+          <p className="mt-3 max-w-md text-[17px] text-white/85">Scan the receipt, send one link, and everyone taps what they had.</p>
+          <Link
+            href="/create"
+            className="mt-6 inline-flex h-12 items-center gap-2 rounded-full bg-white px-5 text-base font-medium text-[#1240e0] transition-colors hover:bg-white/90"
           >
-            <h1 className="font-mono text-2xl md:text-3xl font-bold tracking-tight">
-              Split <span className="opacity-40">{"//"}</span> it
-            </h1>
-            <p className="text-sm text-gray-600 font-mono">Split bills with friends. No fuss.</p>
-            <p className="text-xs text-gray-400 font-mono">by Kalana Vithana</p>
-          </motion.header>
-          <motion.main
-            initial={{ opacity: 0, y: hasSeenIntro ? 0 : 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: hasSeenIntro ? 0.3 : 0.8, delay: hasSeenIntro ? 0 : 0.4 }}
-            className="flex flex-col gap-4 w-full flex-1"
-          >
-            <div className="flex flex-col gap-4 w-full">
-              <CreateCard onCreate={handleCreate} />
-              <ReceiptListLoader onOpen={handleOpen} />
-            </div>
-          </motion.main>
-          <footer className="flex flex-col gap-6 flex-wrap items-center justify-center mt-auto">
-            <InstallPrompt />
-            <p className="text-xs text-gray-400 font-mono">Build {process.env.COMMIT_HASH}</p>
-          </footer>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            <Camera className="h-5 w-5" /> New bill
+          </Link>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-2xl flex-1 pb-10 pt-6">
+        <ReceiptListLoader />
+      </main>
+
+      <footer className="mx-auto flex w-full max-w-2xl flex-col items-center gap-4 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+        <InstallPrompt />
+        <p className="text-sm text-subtle">
+          By Kalana Vithana · Build {process.env.COMMIT_HASH}
+        </p>
+      </footer>
+    </div>
   )
 }

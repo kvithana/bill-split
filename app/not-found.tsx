@@ -11,10 +11,10 @@ export const metadata: Metadata = {
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex items-center justify-center">
+    <div className="flex min-h-dvh items-center justify-center bg-page px-6">
       <div className="text-center">
         <EmptyState
-          icon={<FileQuestion className="w-12 h-12 text-gray-400" />}
+          icon={<FileQuestion className="h-10 w-10 text-brand-text" />}
           title="Uh oh"
           description="The path you're looking for doesn't exist or has been moved."
           delay={0.2}

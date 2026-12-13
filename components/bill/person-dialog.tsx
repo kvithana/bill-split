@@ -7,7 +7,7 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import type { SplitResult } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
 import { Button } from "@/components/ui/button"
-import { PersonAvatar, Sheet } from "./primitives"
+import { fieldClass, PersonAvatar, Sheet } from "./primitives"
 
 /** Tap a person: rename them, make them "you", or (owner) remove them. */
 export function PersonDialog({
@@ -47,23 +47,23 @@ export function PersonDialog({
   return (
     <Sheet
       title={
-        <span className="flex items-center gap-2">
+        <span className="flex items-center gap-3">
           <PersonAvatar people={receipt.people} personId={person.id} size="lg" /> {person.name}
         </span>
       }
-      subtitle={`${formatCurrency(total)} · ${claims} ${claims === 1 ? "line" : "lines"}`}
+      subtitle={claims === 0 ? "Hasn't claimed anything yet" : `${formatCurrency(total)} across ${claims} ${claims === 1 ? "line" : "lines"}`}
     >
       <form
-        className="mt-4"
+        className="mt-6"
         onSubmit={(e) => {
           e.preventDefault()
           if (name.trim() && name.trim() !== person.name) run(onRename(name))
         }}
       >
-        <label htmlFor="person-name" className="text-xs uppercase tracking-wide text-gray-500">
+        <label htmlFor="person-name" className="text-[15px] font-medium">
           Name
         </label>
-        <div className="mt-1 flex gap-2">
+        <div className="mt-2 flex gap-2">
           <input
             id="person-name"
             value={name}
@@ -73,48 +73,48 @@ export function PersonDialog({
               setName(e.target.value)
               setError(null)
             }}
-            className="h-10 min-w-0 flex-1 rounded-sm border border-gray-300 px-2 text-sm outline-none focus:ring-2 focus:ring-black/20"
+            className={fieldClass}
           />
-          <Button type="submit" variant="outline" disabled={locked || !name.trim() || name.trim() === person.name}>
+          <Button type="submit" variant="secondary" disabled={locked || !name.trim() || name.trim() === person.name}>
             Rename
           </Button>
         </div>
       </form>
       {error && (
-        <p role="alert" className="mt-1 text-xs text-red-600">
+        <p role="alert" className="mt-2 text-sm text-danger-text">
           {error}
         </p>
       )}
 
-      <div className="mt-4 flex flex-col gap-2">
+      <div className="mt-6 flex flex-col gap-2">
         {isMe ? (
           <Button variant="ghost" onClick={() => (onSetMe(null), onClose())}>
             I&apos;m not {person.name}
           </Button>
         ) : (
-          <Button variant="outline" onClick={() => (onSetMe(person), onClose())}>
+          <Button onClick={() => (onSetMe(person), onClose())}>
             This is me
           </Button>
         )}
 
         {role === "owner" && !locked &&
           (confirmRemove ? (
-            <div className="rounded-md bg-red-50 p-3 text-xs text-red-900">
+            <div className="rounded-xl bg-danger/10 p-4 text-[15px]">
               <p>
                 Remove {person.name}?{" "}
                 {claims > 0 ? `Their ${formatCurrency(total)} goes back to unclaimed.` : "They haven't claimed anything."}
               </p>
-              <div className="mt-2 flex gap-2">
+              <div className="mt-3 flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>
                   Keep
                 </Button>
                 <Button size="sm" variant="destructive" onClick={() => run(onRemove())}>
-                  Remove
+                  Remove {person.name}
                 </Button>
               </div>
             </div>
           ) : (
-            <Button variant="ghost" className="text-red-600 hover:text-red-700" onClick={() => setConfirmRemove(true)}>
+            <Button variant="ghost" className="text-danger-text" onClick={() => setConfirmRemove(true)}>
               Remove from bill
             </Button>
           ))}

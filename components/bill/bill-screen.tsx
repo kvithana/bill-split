@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowLeft, Cloud, CloudOff, Loader2, Lock, Plus, Share2, Smartphone, UserRound } from "lucide-react"
+import { ArrowLeft, Check, ChevronRight, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
 import type { Person, ReceiptLineItem } from "@/lib/types"
 import type { Op } from "@/lib/split/ops"
 import type { UseBill } from "@/hooks/use-bill"
@@ -13,10 +13,9 @@ import { summaryText } from "@/lib/split/summary-text"
 import { formatCurrency } from "@/lib/money"
 import { generateId } from "@/lib/id"
 import { shareUrl } from "@/lib/client/api"
-import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { PersonAvatar } from "./primitives"
+import { fieldClass, PersonAvatar } from "./primitives"
 import { ItemList } from "./item-list"
 import { SummaryPanel } from "./summary-panel"
 import { SplitEditor } from "./split-editor"
@@ -26,34 +25,24 @@ import { EditItems } from "./edit-items"
 
 export type ReadyBill = Extract<UseBill, { status: "ready" }>
 
+export type Notify = (message: string, tone?: "error" | "info", undo?: () => void) => void
+
 type Tab = "items" | "summary" | "edit"
 
-function SyncChip({ bill }: { bill: ReadyBill }) {
-  if (bill.receipt.isSettled)
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] uppercase tracking-wide text-gray-500">
-        <Lock className="h-3 w-3" /> Finalised
-      </span>
-    )
-  if (!bill.isShared)
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] uppercase tracking-wide text-gray-500">
-        <Smartphone className="h-3 w-3" /> Not shared yet
-      </span>
-    )
-  if (bill.pendingCount > 0)
-    return (
-      <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] uppercase tracking-wide text-gray-500">
-        <Loader2 className="h-3 w-3 animate-spin" /> Saving…
-      </span>
-    )
-  return bill.isLive ? (
-    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] uppercase tracking-wide text-green-700">
-      <span className="h-1.5 w-1.5 rounded-full bg-green-600" /> Live
-    </span>
-  ) : (
-    <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[10px] uppercase tracking-wide text-gray-500" title="Changes save, but other people's edits appear when you come back to the page.">
-      {typeof navigator !== "undefined" && navigator.onLine === false ? <CloudOff className="h-3 w-3" /> : <Cloud className="h-3 w-3" />} Saved
+function SyncStatus({ bill }: { bill: ReadyBill }) {
+  const [icon, label] = bill.receipt.isSettled
+    ? [<Lock key="i" className="h-3.5 w-3.5" />, "Finalised"]
+    : !bill.isShared
+      ? [<Smartphone key="i" className="h-3.5 w-3.5" />, "Not shared yet"]
+      : bill.pendingCount > 0
+        ? [<Loader2 key="i" className="h-3.5 w-3.5 animate-spin" />, "Saving…"]
+        : bill.isLive
+          ? [<span key="i" className="h-2 w-2 rounded-full bg-white" />, "Live"]
+          : [<Check key="i" className="h-3.5 w-3.5" />, "Saved"]
+  return (
+    <span className="inline-flex h-7 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/15 px-2.5 text-sm">
+      {icon}
+      {label}
     </span>
   )
 }
@@ -71,7 +60,7 @@ export function BillScreen({
   bill: ReadyBill
   me: Person | null
   onSetMe: (person: Person | null) => void
-  notify: (message: string, tone?: "error" | "info") => void
+  notify: Notify
 }) {
   const { receipt, role, dispatch } = bill
   const split = useMemo(() => computeSplit(receipt), [receipt])
@@ -91,6 +80,7 @@ export function BillScreen({
   const myTotal = meId ? (split.people.find((p) => p.personId === meId)?.totalInCents ?? 0) : 0
   const selectedPerson = receipt.people.find((p) => p.id === personId)
   const editingExists = editing && (receipt.lineItems.some((i) => i.id === editing) || receipt.adjustments.some((a) => a.id === editing))
+  const claimedRatio = split.totalInCents === 0 ? 1 : Math.min(1, Math.max(0, split.allocatedInCents / split.totalInCents))
 
   const run = (...ops: Op[]): DispatchResult => {
     const result = dispatch(...ops)
@@ -105,11 +95,18 @@ export function BillScreen({
     run({ type: "item.claim", itemId: item.id, personId: meId, portions })
   }
 
+  // Finalising is reversible, so it happens at once with an Undo rather than a confirm step.
+  const finalise = () => {
+    if (run({ type: "bill.lock", locked: true }).ok) {
+      notify("Splits are final. Payments can still be marked.", "info", () => run({ type: "bill.lock", locked: false }))
+    }
+  }
+
   const copySummary = async () => {
     const link = receipt.shareKey ? shareUrl(receipt.shareKey) : undefined
     try {
       await navigator.clipboard.writeText(summaryText(receipt, split, settlement, link))
-      notify("Summary copied — paste it in the group chat.")
+      notify("Summary copied. Paste it in the group chat.")
     } catch {
       notify("Couldn't copy to the clipboard.", "error")
     }
@@ -117,146 +114,169 @@ export function BillScreen({
 
   const title = receipt.metadata.businessName || receipt.billName || "Bill"
   const date = receipt.metadata.dateAsISOString ? new Date(receipt.metadata.dateAsISOString) : null
+  const meta = [
+    receipt.metadata.businessName && receipt.billName ? receipt.billName : null,
+    date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : null,
+  ].filter(Boolean)
+
+  const tabs: [Tab, string][] = [["items", "Items"], ["summary", "Summary"], ...(isOwner ? ([["edit", "Edit"]] as [Tab, string][]) : [])]
+  const showShareBar = Boolean(me) && tab === "items"
 
   return (
-    <div className="mx-auto min-h-dvh max-w-md bg-white pb-24 font-mono shadow-sm">
-      {/* Header */}
-      <header className="sticky top-0 z-20 border-b border-dashed border-gray-300 bg-white/95 px-3 pb-2 pt-3 backdrop-blur">
-        <div className="flex items-center gap-2">
-          <Link href="/" aria-label="All bills" className="-ml-1 flex h-9 w-9 items-center justify-center rounded-full text-gray-600 hover:bg-gray-100">
-            <ArrowLeft className="h-5 w-5" />
-          </Link>
-          <div className="min-w-0 flex-1">
-            <h1 className="truncate text-base font-bold uppercase leading-tight">{title}</h1>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] text-gray-500">
-              {receipt.billName && receipt.metadata.businessName && <span className="min-w-0 truncate">{receipt.billName}</span>}
-              {date && !Number.isNaN(date.getTime()) && <span className="shrink-0">{date.toLocaleDateString(undefined, { day: "numeric", month: "short" })}</span>}
-              <SyncChip bill={bill} />
+    <div className={cn("min-h-dvh bg-page", showShareBar && "pb-[calc(84px+env(safe-area-inset-bottom))]")}>
+      {/* Title strip */}
+      <header className="bg-brand-strip text-white">
+        <div className="mx-auto max-w-2xl px-2 pb-5 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <div className="flex items-center justify-between">
+            <Link href="/" aria-label="All bills" className="flex h-11 w-11 items-center justify-center rounded-full transition-colors hover:bg-white/10">
+              <ArrowLeft className="h-5 w-5" />
+            </Link>
+            {(isOwner || receipt.shareKey) && (
+              <button
+                type="button"
+                onClick={() => setSharing(true)}
+                className="mr-2 inline-flex h-11 items-center gap-2 rounded-full bg-white px-4 text-[15px] font-medium text-[#1240e0] transition-colors hover:bg-white/90"
+              >
+                <Share2 className="h-[18px] w-[18px]" />
+                {bill.isShared ? "Invite" : "Share"}
+              </button>
+            )}
+          </div>
+          <div className="mt-2 px-2">
+            <h1 className="font-display text-[32px] font-semibold leading-[1.05]">{title}</h1>
+            <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-[15px] text-white/85">
+              {meta.length > 0 && <span className="min-w-0">{meta.join(" · ")}</span>}
+              <SyncStatus bill={bill} />
             </div>
           </div>
-          {(isOwner || receipt.shareKey) && (
-            <Button size="sm" variant={bill.isShared ? "outline" : "default"} onClick={() => setSharing(true)}>
-              <Share2 className="h-4 w-4" /> {bill.isShared ? "Invite" : "Share"}
-            </Button>
-          )}
-        </div>
-
-        {/* Who am I */}
-        <div className="mt-2">
-          {me ? (
-            <button
-              type="button"
-              onClick={() => setPersonId(me.id)}
-              className="flex w-full items-center gap-2 rounded-md bg-gray-50 px-2 py-1.5 text-left text-sm"
-              aria-label={`You're ${me.name}. Your share is ${formatCurrency(myTotal)}`}
-            >
-              <PersonAvatar people={receipt.people} personId={me.id} size="sm" />
-              <span className="min-w-0 flex-1 truncate">
-                You&apos;re <b>{me.name}</b>
-              </span>
-              <span className="font-bold tabular-nums">{formatCurrency(myTotal)}</span>
-            </button>
-          ) : (
-            <p className="flex items-center gap-2 rounded-md bg-gray-50 px-2 py-1.5 text-xs text-gray-600">
-              <UserRound className="h-4 w-4" />
-              {receipt.people.length > 0 ? "Tap your name below to claim items with one tap." : "Add the people who were there."}
-            </p>
-          )}
-        </div>
-
-        {/* People */}
-        <div className="-mx-3 mt-2 flex gap-1.5 overflow-x-auto px-3 pb-1" aria-label="People on this bill">
-          {receipt.people.map((person) => {
-            const total = split.people.find((p) => p.personId === person.id)?.totalInCents ?? 0
-            return (
-              <button
-                key={person.id}
-                type="button"
-                onClick={() => setPersonId(person.id)}
-                className={cn(
-                  "flex shrink-0 items-center gap-1.5 rounded-full border py-0.5 pl-0.5 pr-2.5 text-xs",
-                  person.id === meId ? "border-black" : "border-gray-200"
-                )}
-              >
-                <PersonAvatar people={receipt.people} personId={person.id} size="sm" className="ring-0" />
-                <span className="max-w-24 truncate">{person.name}</span>
-                <span className="tabular-nums text-gray-500">{formatCurrency(total)}</span>
-              </button>
-            )
-          })}
-          {!locked &&
-            (adding ? (
-              <form
-                className="flex shrink-0 items-center gap-1"
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (!newName.trim()) return setAdding(false)
-                  const result = addPerson(newName)
-                  if (result.ok) {
-                    setNewName("")
-                    setAddError(null)
-                  } else setAddError(result.error)
-                }}
-              >
-                <input
-                  autoFocus
-                  aria-label="New person's name"
-                  value={newName}
-                  maxLength={60}
-                  onChange={(e) => (setNewName(e.target.value), setAddError(null))}
-                  onBlur={() => !newName.trim() && setAdding(false)}
-                  placeholder="Name"
-                  className={cn("h-7 w-28 rounded-full border px-2.5 text-xs outline-none", addError ? "border-red-400" : "border-gray-300")}
-                />
-                <Button type="submit" size="sm" className="h-7 rounded-full px-2.5 text-xs">
-                  Add
-                </Button>
-              </form>
-            ) : (
-              <button
-                type="button"
-                onClick={() => setAdding(true)}
-                className="flex shrink-0 items-center gap-1 rounded-full border border-dashed border-gray-300 px-2.5 py-1 text-xs text-gray-600 hover:border-gray-500"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add person
-              </button>
-            ))}
-        </div>
-        {addError && (
-          <p role="alert" className="text-[11px] text-red-600">
-            {addError}
-          </p>
-        )}
-
-        {/* Tabs */}
-        <div role="tablist" aria-label="Bill sections" className="mt-2 flex rounded-md bg-gray-100 p-1">
-          {(
-            [
-              ["items", "Items"],
-              ["summary", split.isFullyAllocated ? "Summary" : `Summary · ${formatCurrency(split.unallocated.totalInCents)} left`],
-              ...(isOwner ? [["edit", "Edit"] as const] : []),
-            ] as const
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              role="tab"
-              type="button"
-              aria-selected={tab === value}
-              onClick={() => setTab(value)}
-              className={cn("flex-1 rounded px-2 py-1.5 text-xs font-medium transition", tab === value ? "bg-white text-black shadow-sm" : "text-gray-500")}
-            >
-              {label}
-            </button>
-          ))}
         </div>
       </header>
 
-      <main role="tabpanel">
+      {/* Key figures and people */}
+      <section className="bg-zone" aria-label="Bill overview">
+        <div className="mx-auto max-w-2xl px-4 py-5">
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <div className="text-sm text-subtle">Bill total</div>
+              <div className="font-display text-[28px] font-semibold leading-tight tabular-nums">{formatCurrency(split.totalInCents)}</div>
+            </div>
+            <div>
+              <div className="text-sm text-subtle">Left to claim</div>
+              {split.isFullyAllocated ? (
+                <div className="flex items-center gap-1.5 font-display text-[28px] font-semibold leading-tight text-brand-text">
+                  <Check className="h-6 w-6" strokeWidth={3} /> None
+                </div>
+              ) : (
+                <div className="font-display text-[28px] font-semibold leading-tight text-brand-text tabular-nums">{formatCurrency(split.unallocated.totalInCents)}</div>
+              )}
+            </div>
+          </div>
+          <div
+            className="mt-3 h-2 overflow-hidden rounded-full bg-page"
+            role="progressbar"
+            aria-label="Claimed so far"
+            aria-valuenow={Math.round(claimedRatio * 100)}
+            aria-valuemin={0}
+            aria-valuemax={100}
+          >
+            <div className="h-full rounded-full bg-brand transition-[width] duration-300" style={{ width: `${claimedRatio * 100}%` }} />
+          </div>
+
+          <div className="mt-5">
+            <div className="text-sm text-subtle">
+              {receipt.people.length === 0 ? "Add the people who were there." : me ? "People" : "Which one are you? Tap your name to claim with one tap."}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2" aria-label="People on this bill">
+              {receipt.people.map((person) => (
+                <button
+                  key={person.id}
+                  type="button"
+                  onClick={() => setPersonId(person.id)}
+                  className={cn(
+                    "flex h-11 max-w-full items-center gap-2 rounded-full border bg-page pl-1 pr-4 text-[15px] transition-colors",
+                    person.id === meId ? "border-brand ring-1 ring-brand" : "border-line hover:border-subtle/50"
+                  )}
+                >
+                  <PersonAvatar people={receipt.people} personId={person.id} size="sm" className="h-9 w-9" />
+                  <span className="truncate">{person.name}</span>
+                  {person.id === meId && <span className="text-subtle">(you)</span>}
+                </button>
+              ))}
+              {!locked &&
+                (adding ? (
+                  <form
+                    className="flex items-center gap-2"
+                    onSubmit={(e) => {
+                      e.preventDefault()
+                      if (!newName.trim()) return setAdding(false)
+                      const result = addPerson(newName)
+                      if (result.ok) {
+                        setNewName("")
+                        setAddError(null)
+                      } else setAddError(result.error)
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      aria-label="New person's name"
+                      value={newName}
+                      maxLength={60}
+                      enterKeyHint="done"
+                      onChange={(e) => (setNewName(e.target.value), setAddError(null))}
+                      onBlur={() => !newName.trim() && setAdding(false)}
+                      placeholder="Name"
+                      className={cn(fieldClass, "w-40 rounded-full", addError && "border-danger")}
+                    />
+                    <button type="submit" className="h-11 rounded-full bg-brand px-4 text-[15px] font-medium text-white">
+                      Add
+                    </button>
+                  </form>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setAdding(true)}
+                    className="flex h-11 items-center gap-1.5 rounded-full bg-page px-4 text-[15px] font-medium text-brand-text transition-colors hover:bg-page/70"
+                  >
+                    <Plus className="h-[18px] w-[18px]" /> Add person
+                  </button>
+                ))}
+            </div>
+            {addError && (
+              <p role="alert" className="mt-2 text-sm text-danger-text">
+                {addError}
+              </p>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Tabs */}
+      <nav className="sticky top-0 z-20 border-b border-line bg-page/95 backdrop-blur">
+        <div className="mx-auto max-w-2xl px-4 py-2">
+          <div role="tablist" aria-label="Bill sections" className="flex gap-1 rounded-xl bg-zone p-1">
+            {tabs.map(([value, label]) => (
+              <button
+                key={value}
+                role="tab"
+                type="button"
+                aria-selected={tab === value}
+                onClick={() => setTab(value)}
+                className={cn("h-10 flex-1 rounded-lg text-[15px] font-medium transition-colors", tab === value ? "bg-page text-ink shadow-sm" : "text-subtle hover:text-ink")}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </nav>
+
+      <main role="tabpanel" className="mx-auto max-w-2xl">
         {tab === "items" && (
           <>
             {locked && (
-              <p className="mx-3 mt-3 flex items-center gap-2 rounded-md bg-gray-100 px-3 py-2 text-xs text-gray-600">
-                <Lock className="h-3.5 w-3.5" /> Splits are final. {isOwner ? "Reopen them from the Summary tab." : "Ask the organiser to reopen them."}
+              <p className="mx-4 mt-4 flex items-start gap-2 rounded-xl bg-zone px-4 py-3 text-[15px]">
+                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-brand-text" />
+                <span>Splits are final. {isOwner ? "Reopen them from Summary to make changes." : "Ask the organiser if something needs changing."}</span>
               </p>
             )}
             <ItemList receipt={receipt} split={split} meId={meId} onToggleMine={toggleMine} onOpen={setEditing} />
@@ -272,25 +292,31 @@ export function BillScreen({
             dispatch={run}
             onOpenLine={setEditing}
             onCopySummary={copySummary}
+            onFinalise={finalise}
           />
         )}
         {tab === "edit" && isOwner && <EditItems receipt={receipt} dispatch={run} onDone={() => setTab("items")} />}
       </main>
 
-      {/* Sticky footer: what I owe, at a glance */}
-      {me && tab === "items" && (
-        <div className="fixed inset-x-0 bottom-0 z-20 mx-auto max-w-md border-t border-dashed border-gray-300 bg-white/95 px-3 py-2 backdrop-blur">
-          <button type="button" onClick={() => setTab("summary")} className="flex w-full items-center justify-between text-sm">
-            <span className="text-gray-600">
-              Your share{!split.isFullyAllocated && <span className="text-amber-700"> · so far</span>}
+      {/* Your share, always in reach while claiming */}
+      {showShareBar && me && (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+          <button type="button" onClick={() => setTab("summary")} className="mx-auto flex min-h-[72px] w-full max-w-2xl items-center gap-3 px-4 text-left">
+            <PersonAvatar people={receipt.people} personId={me.id} />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-medium">Your share</span>
+              <span className="block truncate text-sm text-subtle">
+                {split.isFullyAllocated ? "Everything's claimed. See who to pay" : `Total so far · ${formatCurrency(split.unallocated.totalInCents)} unclaimed`}
+              </span>
             </span>
-            <span className="text-lg font-bold tabular-nums">{formatCurrency(myTotal)}</span>
+            <span className="font-display text-2xl font-semibold tabular-nums">{formatCurrency(myTotal)}</span>
+            <ChevronRight className="h-5 w-5 shrink-0 text-subtle" />
           </button>
         </div>
       )}
 
       <Dialog open={Boolean(editingExists)} onOpenChange={(open) => !open && setEditing(null)}>
-        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        <DialogContent>
           <DialogTitle className="sr-only">Split</DialogTitle>
           {editingExists && (
             <SplitEditor
@@ -308,7 +334,7 @@ export function BillScreen({
       </Dialog>
 
       <Dialog open={sharing} onOpenChange={setSharing}>
-        <DialogContent className="max-h-[90dvh] max-w-md overflow-y-auto">
+        <DialogContent>
           <DialogTitle className="sr-only">Share</DialogTitle>
           <ShareSheet
             receipt={receipt}
@@ -323,7 +349,7 @@ export function BillScreen({
       </Dialog>
 
       <Dialog open={Boolean(selectedPerson)} onOpenChange={(open) => !open && setPersonId(null)}>
-        <DialogContent className="max-w-sm">
+        <DialogContent>
           <DialogTitle className="sr-only">Person</DialogTitle>
           {selectedPerson && (
             <PersonDialog

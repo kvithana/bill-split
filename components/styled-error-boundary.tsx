@@ -17,7 +17,7 @@ function errorFallback({ error }: { error: Error }) {
 function ErrorFallback({ error }: { error: { message?: string } }) {
   return (
     <EmptyState
-      icon={<AlertCircle className="w-12 h-12 text-gray-400" />}
+      icon={<AlertCircle className="h-10 w-10 text-danger-text" />}
       title="Something went wrong"
       description={error.message}
     />

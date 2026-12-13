@@ -72,7 +72,7 @@ describe("ShareSheet", () => {
   it("explains sharing first, then creates the link", async () => {
     const onShare = vi.fn().mockResolvedValue("abcdefghijklmnopqrstuv")
     render(<ShareSheet receipt={bill()} role="owner" isShared={false} meId={null} onShare={onShare} onReset={vi.fn()} onError={vi.fn()} />)
-    expect(screen.getByText(/no app or sign-up needed/)).toBeTruthy()
+    expect(screen.getByText(/no app or sign-up needed/i)).toBeTruthy()
     await userEvent.click(screen.getByRole("button", { name: /Create share link/ }))
     expect(onShare).toHaveBeenCalledOnce()
   })

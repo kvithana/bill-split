@@ -39,11 +39,15 @@ function Harness({ initial, role = "owner", me: initialMe = alex, isShared = fal
     resetShareLink: async () => "newkey1234567890abcdef",
     refresh: async () => {},
   }
-  return <BillScreen bill={ready} me={me} onSetMe={setMe} notify={(message) => void notifications.push(message)} />
+  return <BillScreen bill={ready} me={me} onSetMe={setMe} notify={(message, _tone, undo) => {
+        notifications.push(message)
+        lastUndo = undo
+      }} />
 }
 
 let latest: Receipt
 let notifications: string[] = []
+let lastUndo: (() => void) | undefined
 
 const dinner = () =>
   bill({
@@ -109,13 +113,13 @@ describe("claiming items", () => {
     render(<Harness initial={dinner()} />)
     await user.click(screen.getByRole("button", { name: "Split options for Beer" }))
     const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByRole("radio", { name: "By qty (3)" }).getAttribute("aria-checked")).toBe("true")
+    expect(within(dialog).getByRole("radio", { name: "By count" }).getAttribute("aria-checked")).toBe("true")
     await user.click(within(dialog).getByRole("button", { name: "More Sam's quantity" }))
     await user.click(within(dialog).getByRole("button", { name: "More Sam's quantity" }))
     expect(within(dialog).getByText(/2 of 3 taken · \$9\.00 unclaimed/)).toBeTruthy()
     await user.click(within(dialog).getByRole("button", { name: "Save split" }))
     expect(latest.lineItems[2].splitting?.portions).toEqual([{ personId: sam.id, portions: 2 }])
-    expect(screen.getByText("1 of 3 unclaimed")).toBeTruthy()
+    expect(screen.getByText("1 of 3 left")).toBeTruthy()
   })
 
   it("won't save exact amounts that add up to more than the item", async () => {
@@ -123,7 +127,7 @@ describe("claiming items", () => {
     render(<Harness initial={dinner()} />)
     await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
     const dialog = await screen.findByRole("dialog")
-    await user.click(within(dialog).getByRole("radio", { name: "Exact $" }))
+    await user.click(within(dialog).getByRole("radio", { name: "Amounts" }))
     await user.type(within(dialog).getByRole("textbox", { name: "Alex's amount" }), "20")
     await user.type(within(dialog).getByRole("textbox", { name: "Sam's amount" }), "10")
     expect(within(dialog).getByRole("alert").textContent).toMatch(/more than/i)
@@ -179,8 +183,8 @@ describe("settling up", () => {
   it("records who paid, marks payments, and flags a share that grew after paying", async () => {
     const user = userEvent.setup()
     render(<Harness initial={claimedDinner()} />)
+    expect(screen.getByRole("progressbar", { name: "Claimed so far" }).getAttribute("aria-valuenow")).toBe("100")
     await user.click(screen.getByRole("tab", { name: "Summary" }))
-    expect(screen.getByText("Everything is claimed")).toBeTruthy()
 
     await user.click(within(screen.getByRole("radiogroup", { name: "Who paid the bill" })).getByRole("radio", { name: /Alex/ }))
     expect(latest.metadata.paidBy).toBe(alex.id)
@@ -216,8 +220,8 @@ describe("settling up", () => {
     render(<Harness initial={claimedDinner()} />)
     await user.click(screen.getByRole("tab", { name: "Summary" }))
     await user.click(screen.getByRole("button", { name: /Finalise splits/ }))
-    await user.click(await screen.findByRole("button", { name: "Finalise" }))
     expect(latest.isSettled).toBe(true)
+    expect(notifications.at(-1)).toMatch(/Splits are final/)
 
     // Who paid can still be set on a finalised bill.
     await user.click(within(screen.getByRole("radiogroup", { name: "Who paid the bill" })).getByRole("radio", { name: /Alex/ }))
@@ -233,6 +237,18 @@ describe("settling up", () => {
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByText(/finalised, so splits are read-only/)).toBeTruthy()
     expect(within(dialog).queryByRole("button", { name: "Save split" })).toBeNull()
+  })
+
+  it("finalising offers Undo instead of a confirm step", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={claimedDinner()} />)
+    await user.click(screen.getByRole("tab", { name: "Summary" }))
+    await user.click(screen.getByRole("button", { name: /Finalise splits/ }))
+    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(latest.isSettled).toBe(true)
+    await act(async () => lastUndo?.())
+    expect(latest.isSettled).toBe(false)
+    expect(screen.getByRole("button", { name: /Finalise splits/ })).toBeTruthy()
   })
 
   it("copies a group-chat summary", async () => {
@@ -258,7 +274,7 @@ describe("people", () => {
     const dialog = await screen.findByRole("dialog")
     await user.click(within(dialog).getByRole("button", { name: "Remove from bill" }))
     expect(within(dialog).getByText(/goes back to unclaimed/)).toBeTruthy()
-    await user.click(within(dialog).getByRole("button", { name: "Remove" }))
+    await user.click(within(dialog).getByRole("button", { name: "Remove Sam" }))
     expect(latest.people.map((p) => p.id)).not.toContain(sam.id)
     expect(latest.lineItems[1].splitting?.portions).toEqual([])
   })
@@ -268,7 +284,8 @@ describe("people", () => {
     render(<Harness initial={dinner()} me={null} />)
     await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo/ }))
     await user.click(await screen.findByRole("button", { name: "This is me" }))
-    expect(screen.getByRole("button", { name: /You're Jo/ })).toBeTruthy()
+    expect(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo.*\(you\)/ })).toBeTruthy()
+    expect(screen.getByText("Your share")).toBeTruthy()
   })
 })
 
