@@ -309,9 +309,7 @@ export function BillScreen({
             >
               <span className="min-w-0 flex-1">
                 <span className="caps block text-[13px] font-bold">Your share</span>
-                <span className="block truncate text-[13px] text-subtle">
-                  {split.isFullyAllocated ? "Everything's claimed. See who to pay" : `Total so far · ${formatCurrency(split.unallocated.totalInCents)} unclaimed`}
-                </span>
+                <span className="block text-[13px] text-subtle">{split.isFullyAllocated ? "See who to pay" : "Total so far"}</span>
               </span>
               <span className="text-2xl font-bold tabular-nums">{formatCurrency(myTotal)}</span>
               <ChevronRight className="h-5 w-5 shrink-0" />

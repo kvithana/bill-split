@@ -62,10 +62,9 @@ export default function Summary({ receipt, onDelete, onClick, isOwner = true }: 
       >
         <button type="button" onClick={() => !dragged && onClick()} className="flex min-h-[64px] w-full items-start gap-3 px-6 py-3 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] uppercase">{metadata.businessName || billName || "Bill"}</span>
-            <span className="block truncate text-[13px] text-subtle">
-              {[billName && metadata.businessName ? billName : null, ...details].filter(Boolean).join(" · ")}
-            </span>
+            <span className="block text-[15px] uppercase">{metadata.businessName || billName || "Bill"}</span>
+            {billName && metadata.businessName && <span className="block text-[13px]">{billName}</span>}
+            <span className="block text-[13px] text-subtle">{details.join(" · ")}</span>
           </span>
           <span className="shrink-0 text-right">
             <span className="block text-[15px] tabular-nums">{formatCurrency(split.totalInCents)}</span>
