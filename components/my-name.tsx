@@ -43,9 +43,7 @@ export function MyName() {
         onBlur={save}
         className={signatureClass}
       />
-      <p className="mt-1.5 text-[13px] text-subtle" aria-live="polite">
-        {saved ? "New bills start with you on them, as the one who paid." : "Add it and new bills start with you on them."}
-      </p>
+      {!saved && <p className="mt-1.5 text-[13px] text-subtle">New bills will start with you on them.</p>}
     </form>
   )
 }

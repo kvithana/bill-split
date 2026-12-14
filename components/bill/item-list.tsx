@@ -33,7 +33,6 @@ function Claimants({ people, allocation, item }: { people: Person[]; allocation:
 function Status({ allocation }: { allocation: Allocation }) {
   const money = useMoney()
   if (allocation.overAllocated) return <span className="shrink-0 font-semibold text-danger-text">Amounts don&apos;t add up</span>
-  if (allocation.status === "unclaimed") return <span className="shrink-0">Not claimed yet</span>
   if (allocation.status !== "partial") return null
   if (allocation.units) {
     const left = Math.max(0, allocation.units.quantity - allocation.units.claimed)
@@ -214,6 +213,9 @@ export function ItemList({
           <span className="text-xl font-bold uppercase tracking-[0.06em]">Total</span>
           <span className="text-2xl font-bold tabular-nums">{money.bill(split.totalInCents)}</span>
         </div>
+        {money.home && (
+          <Line className="-mt-2 pb-3 text-[15px] text-subtle" label={<span className="caps text-[13px]">Charged in {money.home.currency}</span>} value={money.owed(split.totalInCents)} />
+        )}
         <Rule double />
       </div>
     </section>

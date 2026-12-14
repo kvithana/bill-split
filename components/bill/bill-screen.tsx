@@ -17,7 +17,7 @@ import { generateId } from "@/lib/id"
 import { shareUrl } from "@/lib/client/api"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { Barcode, fieldClass, Hand, Line, PenTick, PersonTag, Rule, Stamp } from "./primitives"
+import { Barcode, fieldClass, Hand, PersonTag, Rule, Stamp } from "./primitives"
 import { ItemList } from "./item-list"
 import { SummaryPanel } from "./summary-panel"
 import { SplitEditor } from "./split-editor"
@@ -156,8 +156,7 @@ export function BillScreen({
           <article className="paper torn-both relative">
             {/* Till header */}
             <header className="relative px-5 pb-5 pt-8 text-center">
-              <p className="caps text-[13px] text-subtle">Split // it</p>
-              <h1 className="mt-2 break-words text-[28px] font-bold uppercase leading-[1.1] tracking-[0.03em]">{title}</h1>
+              <h1 className="break-words text-[28px] font-bold uppercase leading-[1.1] tracking-[0.03em]">{title}</h1>
               {receipt.metadata.businessName && receipt.billName && <p className="mt-1.5 text-[15px]">{receipt.billName}</p>}
               <p className="mt-1 text-sm uppercase text-subtle">
                 {[dateText, `No. ${receipt.id.slice(0, 6)}`].filter(Boolean).join("  ·  ")}
@@ -171,29 +170,8 @@ export function BillScreen({
 
             <Rule className="mx-5" />
 
-            {/* Key figures */}
-            <section className="px-5 pb-2 pt-4" aria-label="Bill overview">
-              <Line label={<span className="caps text-[13px] text-subtle">Bill total</span>} value={<span className="text-lg font-bold">{money.bill(split.totalInCents)}</span>} />
-              {money.home && (
-                <Line label={<span className="caps text-[13px] text-subtle">Charged in {money.home.currency}</span>} value={<span className="text-[15px]">{money.owed(split.totalInCents)}</span>} />
-              )}
-              <Line
-                className="mt-1"
-                label={<span className="caps text-[13px] text-subtle">Left to claim</span>}
-                value={
-                  split.isFullyAllocated ? (
-                    <span className="inline-flex items-center gap-1 text-lg font-bold">
-                      None <PenTick className="h-6 w-6 text-brand-text" />
-                    </span>
-                  ) : (
-                    <span className="text-lg font-bold">{money.bill(split.unallocated.totalInCents)}</span>
-                  )
-                }
-              />
-            </section>
-
             {/* People: just names */}
-            <section className="px-5 pb-4" aria-label="People">
+            <section className="px-5 pb-4 pt-3" aria-label="People">
               <div className="flex flex-wrap items-center gap-x-2" aria-label="People on this bill">
                 <span className="caps mr-1 text-[13px] text-subtle">Guests</span>
                 {receipt.people.map((person) => (
@@ -297,7 +275,7 @@ export function BillScreen({
                   role={role}
                   meId={meId}
                   dispatch={run}
-                  onOpenLine={setEditing}
+                  onShowUnclaimed={() => setTab("items")}
                   onCopySummary={copySummary}
                   onFinalise={finalise}
                 />
@@ -308,7 +286,6 @@ export function BillScreen({
             {/* Receipt footer */}
             <footer className="px-5 pb-10 pt-4 text-center">
               <Barcode value={receipt.id} />
-              <p className="caps mt-2 text-[13px] text-subtle">{receipt.id.slice(0, 12)}</p>
               <p className="caps mt-4 text-[13px] font-semibold">Thank you · Come again</p>
             </footer>
           </article>

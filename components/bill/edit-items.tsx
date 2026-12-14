@@ -239,11 +239,13 @@ export function EditItems({
         </Button>
       </section>
 
-      <section className="rounded-2xl bg-zone p-4 text-[15px]">
-        <div className="flex items-baseline justify-between">
-          <span className="font-display text-lg font-semibold">New total</span>
-          <span className="font-display text-xl font-semibold tabular-nums">{money.bill(total)}</span>
+      <section className="text-[15px]">
+        <Rule double />
+        <div className="flex items-baseline justify-between py-3">
+          <span className="text-lg font-bold uppercase tracking-[0.06em]">New total</span>
+          <span className="text-xl font-bold tabular-nums">{money.bill(total)}</span>
         </div>
+        <Rule double />
         {mismatch && (
           <p className="mt-2 text-[15px] text-subtle">
             The receipt says {money.bill(printed)}, which is {money.bill(Math.abs(total - printed))} {total > printed ? "less" : "more"}. Check for a missed or doubled line.

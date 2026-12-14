@@ -161,7 +161,7 @@ describe("roles", () => {
     expect(screen.queryByRole("tab", { name: "Edit" })).toBeNull()
     await user.click(screen.getByRole("tab", { name: /Summary/ }))
     expect(screen.queryByRole("radiogroup", { name: "Who paid the bill" })).toBeNull()
-    expect(screen.getByText("Not set yet.")).toBeTruthy()
+    expect(screen.getByText("not set yet")).toBeTruthy()
   })
 })
 
@@ -183,16 +183,16 @@ describe("settling up", () => {
   it("records who paid, marks payments, and flags a share that grew after paying", async () => {
     const user = userEvent.setup()
     render(<Harness initial={claimedDinner()} />)
-    expect(within(screen.getByRole("region", { name: "Bill overview" })).getByText("None")).toBeTruthy()
+    expect(screen.getByText("All claimed")).toBeTruthy()
     await user.click(screen.getByRole("tab", { name: "Summary" }))
 
     await user.click(within(screen.getByRole("radiogroup", { name: "Who paid the bill" })).getByRole("radio", { name: /Alex/ }))
     expect(latest.metadata.paidBy).toBe(alex.id)
-    expect(screen.getByText("Paid the bill")).toBeTruthy()
+    expect(screen.getByText("paid the bill")).toBeTruthy()
 
     await user.click(screen.getByRole("button", { name: "Sam's breakdown" }))
     await user.click(screen.getByRole("button", { name: "Mark Sam as paid" }))
-    expect(screen.getByText("Paid back")).toBeTruthy()
+    expect(screen.getByText("paid")).toBeTruthy()
     const samPaid = latest.people.find((p) => p.id === sam.id)!.payment!.amountInCents
 
     // Sam now also shares the pizza: their share grows past what they paid.
@@ -202,7 +202,7 @@ describe("settling up", () => {
     await user.click(within(dialog).getByRole("button", { name: /Sam/ }))
     await user.click(within(dialog).getByRole("button", { name: "Save split" }))
     await user.click(screen.getByRole("tab", { name: "Summary" }))
-    expect(screen.getByText(/Owes \$\d+\.\d\d more/)).toBeTruthy()
+    expect(screen.getByText(/\$\d+\.\d\d to go/)).toBeTruthy()
     expect(latest.people.find((p) => p.id === sam.id)!.payment!.amountInCents).toBe(samPaid)
   })
 

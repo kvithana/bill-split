@@ -83,10 +83,10 @@ export function JoinScreen({
           </dl>
           <Rule double className="mx-5" />
 
-          <ol className="space-y-1 px-5 pt-5 text-[15px]" aria-label="How it works">
+          <ol className="space-y-0.5 px-5 pt-5 text-[15px] text-subtle" aria-label="How it works">
             {["Find your name", "Tick what you had", payer ? `Pay ${payer.name} back` : "See what you owe"].map((step, i) => (
               <li key={step} className="flex gap-3">
-                <span className="w-4 shrink-0 font-bold tabular-nums">{i + 1}</span>
+                <span className="w-4 shrink-0 tabular-nums">{i + 1}</span>
                 <span>{step}</span>
               </li>
             ))}
@@ -171,7 +171,6 @@ export function JoinScreen({
                 Just looking
               </Button>
             )}
-            <p className="mt-6 text-center text-[13px] text-subtle">No app or sign-up. Everyone sees the same bill, live.</p>
           </main>
         </div>
       </div>

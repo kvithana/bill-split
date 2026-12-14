@@ -1,7 +1,6 @@
 "use client"
 
 import { useState } from "react"
-import { CheckCircle2, ChevronDown, ChevronRight, ClipboardCopy, Lock, LockOpen } from "lucide-react"
 import type { Receipt } from "@/lib/types"
 import type { SplitResult } from "@/lib/split/engine"
 import type { Settlement, SettlementEntry } from "@/lib/split/settlement"
@@ -10,27 +9,29 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import { useMoney } from "./money"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Hand, Line, PenTick, PersonTag, Pill, SectionTitle, Stamp } from "./primitives"
+import { Hand, Line, PersonTag, Rule, Stamp } from "./primitives"
 
-function StatusPill({ entry }: { entry: SettlementEntry }) {
+/** A few quiet words beside a name, only when there's something to say. */
+function Status({ entry }: { entry: SettlementEntry }) {
   const money = useMoney()
   switch (entry.status) {
     case "payer":
-      return <span className="caps text-[13px] text-subtle">Paid the bill</span>
+      return <span className="text-[13px] text-subtle">paid the bill</span>
     case "paid":
-      return <Stamp rotate={-5}>Paid back</Stamp>
+      return <Hand>paid</Hand>
     case "partly-paid":
-      return <Pill tone="danger">Owes {money.owed(entry.outstandingInCents)} more</Pill>
+      return <span className="text-[13px] text-danger-text">{money.owed(entry.outstandingInCents)} to go</span>
     case "overpaid":
-      return <Pill tone="brand">Owed {money.owed(-entry.outstandingInCents)} back</Pill>
-    case "nothing-owed":
-      return <Pill>Nothing to pay</Pill>
-    case "owes":
-      // The heading already says who everyone owes
+      return <span className="text-[13px] text-brand-text">owed {money.owed(-entry.outstandingInCents)} back</span>
+    default:
       return null
   }
 }
 
+/**
+ * Who owes what, as the bottom of a receipt: who paid, one line per person, and what's
+ * still to come back. Tap a person for their lines and to mark them paid.
+ */
 export function SummaryPanel({
   receipt,
   split,
@@ -38,7 +39,7 @@ export function SummaryPanel({
   role,
   meId,
   dispatch,
-  onOpenLine,
+  onShowUnclaimed,
   onCopySummary,
   onFinalise,
 }: {
@@ -48,195 +49,165 @@ export function SummaryPanel({
   role: Role
   meId: string | null
   dispatch: (...ops: Op[]) => DispatchResult
-  onOpenLine: (id: string) => void
+  onShowUnclaimed: () => void
   onCopySummary: () => void
   onFinalise: () => void
 }) {
   const money = useMoney()
-  const [expanded, setExpanded] = useState<string | null>(meId)
+  const [expanded, setExpanded] = useState<string | null>(null)
   const isOwner = role === "owner"
   const locked = Boolean(receipt.isSettled)
   const payer = receipt.people.find((p) => p.id === settlement.payerId)
+  const owing = settlement.entries.some((e) => e.status !== "payer" && e.shareInCents !== 0)
+
+  if (receipt.people.length === 0) {
+    return <p className="px-5 py-12 text-center text-[15px] text-subtle">Add people to see who owes what.</p>
+  }
 
   return (
-    <div className="space-y-7 px-5 pb-8 pt-5">
+    <div className="px-5 pb-8 pt-5">
       {split.unallocated.totalInCents !== 0 && (
-        <section aria-label="Still to claim">
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className="caps text-[13px] font-bold">Still to claim</h2>
-            <span className="text-lg font-bold tabular-nums">{money.bill(split.unallocated.totalInCents)}</span>
-          </div>
-          <p className="mt-1 text-[13px] text-subtle">Totals below go up as these are claimed. Tap one to split it.</p>
-          <ul className="mt-2">
-            {split.unallocated.lines.map((line) => (
-              <li key={line.id}>
-                <button type="button" onClick={() => onOpenLine(line.id)} className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left">
-                  <span className="min-w-0 flex-1">
-                    <Line label={<span className="text-[15px] uppercase">{line.name}</span>} value={<span className="text-[15px]">{money.bill(line.amountInCents)}</span>} />
-                    {line.detail && <span className="block truncate text-[13px] text-subtle">{line.detail}</span>}
-                  </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-subtle" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <button type="button" onClick={onShowUnclaimed} className="mb-5 w-full text-left text-[15px] text-subtle">
+          <span className="font-semibold text-ink tabular-nums">{money.bill(split.unallocated.totalInCents)}</span>
+          {" isn't claimed yet, so totals may go up. "}
+          <span className="underline underline-offset-4">See items</span>
+        </button>
       )}
 
-      <section aria-label="Who paid the bill">
-        <SectionTitle>Who paid the bill?</SectionTitle>
+      {/* Who paid */}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span className="caps mr-1 text-[13px] text-subtle">Paid by</span>
         {isOwner ? (
-          <>
-            <div className="mt-1 flex flex-wrap gap-x-5" role="radiogroup" aria-label="Who paid the bill">
-              {receipt.people.map((p) => {
-                const selected = settlement.payerId === p.id
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => dispatch({ type: "bill.setPayer", personId: selected ? null : p.id })}
-                    className={cn("relative inline-flex min-h-11 items-center gap-2 px-0.5 text-[15px]", selected ? "font-semibold" : "text-subtle hover:text-ink")}
-                  >
-                    <span aria-hidden className="relative h-5 w-5 shrink-0 rounded-full border-2 border-current">
-                      {selected && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" />}
-                    </span>
-                    <PersonTag people={receipt.people} personId={p.id} />
-                  </button>
-                )
-              })}
-              {receipt.people.length === 0 && <span className="text-sm text-subtle">Add people first.</span>}
-            </div>
-            {!payer && receipt.people.length > 0 && <p className="mt-2 text-[13px] text-subtle">Pick who paid to track who&apos;s paid them back.</p>}
-          </>
-        ) : (
-          <p className="mt-2 text-[15px]">{payer ? `${payer.name} paid. Pay them back your share.` : "Not set yet."}</p>
-        )}
-      </section>
-
-      <section aria-label="What everyone owes">
-        <SectionTitle
-          aside={
-            payer && settlement.collectedInCents !== 0
-              ? `${money.owed(settlement.collectedInCents)} back · ${money.owed(settlement.outstandingInCents)} to go`
-              : undefined
-          }
-        >
-          {payer ? `What everyone owes ${payer.name}` : "What everyone owes"}
-        </SectionTitle>
-        {receipt.people.length === 0 ? (
-          <p className="py-6 text-sm text-subtle">Nobody has joined yet. Share the bill so people can claim their items.</p>
-        ) : (
-          <ul className="mt-2">
-            {settlement.entries.map((entry, index) => {
-              const person = split.people.find((p) => p.personId === entry.personId)!
-              const isOpen = expanded === entry.personId
-              const isMe = entry.personId === meId
-              // Paying back only means something once we know who to pay; a payment can always be undone.
-              const canMark = entry.status !== "payer" && (entry.shareInCents !== 0 || entry.paidInCents !== 0) && (Boolean(payer) || entry.paidInCents !== 0)
-              const isPaid = entry.status === "paid" || entry.status === "partly-paid" || entry.status === "overpaid"
+          <span role="radiogroup" aria-label="Who paid the bill" className="contents">
+            {receipt.people.map((p) => {
+              const selected = settlement.payerId === p.id
               return (
-                <li key={entry.personId}>
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(isOpen ? null : entry.personId)}
-                    aria-expanded={isOpen}
-                    aria-label={`${entry.name}'s breakdown`}
-                    className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
-                  >
-                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-                      <PersonTag people={receipt.people} personId={entry.personId} className="h-7 px-2 text-[15px]" />
-                      {isMe && <Hand>(you)</Hand>}
-                      <StatusPill entry={entry} />
-                    </span>
-                    <span className={cn("text-lg font-semibold tabular-nums", entry.status === "paid" && "text-subtle line-through decoration-2")}>
-                      {money.share(entry.personId, entry.shareInCents)}
-                      {money.home && entry.shareInCents !== 0 && <span className="block text-[13px] font-normal text-subtle">{money.bill(entry.shareInCents)}</span>}
-                    </span>
-                    <ChevronDown className={cn("h-5 w-5 shrink-0 text-subtle transition-transform", isOpen && "rotate-180")} />
-                  </button>
+                <button
+                  key={p.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => dispatch({ type: "bill.setPayer", personId: selected ? null : p.id })}
+                  className={cn("inline-flex min-h-11 items-center transition-opacity", payer && !selected && "opacity-30 hover:opacity-70")}
+                >
+                  <PersonTag people={receipt.people} personId={p.id} />
+                </button>
+              )
+            })}
+          </span>
+        ) : payer ? (
+          <PersonTag people={receipt.people} personId={payer.id} />
+        ) : (
+          <span className="text-[15px] text-subtle">not set yet</span>
+        )}
+      </div>
+      {isOwner && !payer && <p className="text-[13px] text-subtle">Pick who paid to track who&apos;s paid them back.</p>}
 
-                  {isOpen && (
-                    <div className="mb-4 space-y-1 border-l-2 border-ink/15 pl-4 text-[15px]">
-                      {person.lines.length === 0 && <p className="text-sm text-subtle">Nothing claimed yet.</p>}
-                      {person.lines.map((line) => (
-                        <div key={line.id}>
-                          <Line label={<span className="uppercase">{line.name}</span>} value={money.bill(line.amountInCents)} />
-                          {line.detail && <span className="block text-[13px] text-subtle">{line.detail}</span>}
-                        </div>
-                      ))}
-                      {isPaid && entry.paidAt && (
-                        <p className="pt-1">
-                          <Hand>
-                            Paid {money.owed(entry.paidInCents)} on {new Date(entry.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
-                          </Hand>
-                        </p>
-                      )}
-                      {canMark && (
-                        <div className="flex flex-wrap gap-2 pt-2">
-                          {isPaid ? (
-                            <>
-                              {entry.status !== "paid" && (
-                                <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: true })}>
-                                  Update to {money.share(entry.personId, entry.shareInCents)}
-                                </Button>
-                              )}
-                              <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: false })}>
-                                Undo paid
-                              </Button>
-                            </>
-                          ) : (
-                            <Button size="sm" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: true })}>
-                              <CheckCircle2 /> {isMe ? "I've paid" : `Mark ${entry.name} as paid`}
+      {/* Everyone's share */}
+      <ul className="mt-4" aria-label="What everyone owes">
+        {settlement.entries.map((entry) => {
+          const person = split.people.find((p) => p.personId === entry.personId)!
+          const isOpen = expanded === entry.personId
+          const isMe = entry.personId === meId
+          // Paying back only means something once we know who to pay; a payment can always be undone.
+          const canMark = entry.status !== "payer" && (entry.shareInCents !== 0 || entry.paidInCents !== 0) && (Boolean(payer) || entry.paidInCents !== 0)
+          const isPaid = entry.status === "paid" || entry.status === "partly-paid" || entry.status === "overpaid"
+          const zero = entry.shareInCents === 0
+          return (
+            <li key={entry.personId}>
+              <button
+                type="button"
+                onClick={() => setExpanded(isOpen ? null : entry.personId)}
+                aria-expanded={isOpen}
+                aria-label={`${entry.name}'s breakdown`}
+                className="flex min-h-[52px] w-full items-center gap-2 text-left"
+              >
+                <PersonTag people={receipt.people} personId={entry.personId} />
+                {isMe && <Hand className="text-[19px]">(you)</Hand>}
+                <Status entry={entry} />
+                <span className="leader" aria-hidden />
+                <span className={cn("text-right text-[17px] font-semibold tabular-nums", (zero || entry.status === "paid" || entry.status === "payer") && "font-normal text-subtle", entry.status === "paid" && "line-through")}>
+                  {money.share(entry.personId, entry.shareInCents)}
+                  {money.home && !zero && <span className="block text-[13px] font-normal text-subtle">{money.bill(entry.shareInCents)}</span>}
+                </span>
+              </button>
+
+              {isOpen && (
+                <div className="mb-3 animate-in fade-in-0 slide-in-from-top-1 space-y-1 pb-1 pl-3 text-[15px] duration-150">
+                  {person.lines.length === 0 && <p className="text-[13px] text-subtle">Nothing claimed yet.</p>}
+                  {person.lines.map((line) => (
+                    <Line
+                      key={line.id}
+                      label={<span className="text-subtle">{line.name}</span>}
+                      value={<span className="text-subtle">{money.bill(line.amountInCents)}</span>}
+                    />
+                  ))}
+                  {isPaid && entry.paidAt && (
+                    <p className="text-[13px] text-subtle">
+                      Paid {money.owed(entry.paidInCents)} on {new Date(entry.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                    </p>
+                  )}
+                  {canMark && (
+                    <div className="-ml-3 flex flex-wrap gap-1">
+                      {isPaid ? (
+                        <>
+                          {entry.status !== "paid" && (
+                            <Button size="sm" variant="ghost" className="text-brand-text" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: true })}>
+                              Update to {money.share(entry.personId, entry.shareInCents)}
                             </Button>
                           )}
-                        </div>
+                          <Button size="sm" variant="ghost" className="text-subtle" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: false })}>
+                            Undo paid
+                          </Button>
+                        </>
+                      ) : (
+                        <Button size="sm" variant="ghost" className="text-brand-text" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: true })}>
+                          {isMe ? "I've paid" : `Mark ${entry.name} as paid`}
+                        </Button>
                       )}
                     </div>
                   )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </section>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
 
-      {settlement.isSettled && payer && (
-        <div className="flex flex-col items-center gap-3 py-2 text-center">
-          <Stamp rotate={-4} className="text-xl">
-            All square
-          </Stamp>
-          <p className="text-sm">All square. Everyone has paid {payer.name} back.</p>
-        </div>
+      {/* What's come back so far */}
+      {payer && owing && (
+        <>
+          <Rule className="mt-3" />
+          <div className="pt-3 text-[15px]">
+            {settlement.isSettled ? (
+              <div className="flex justify-center py-2">
+                <Stamp rotate={-4} className="text-lg">
+                  All square
+                </Stamp>
+              </div>
+            ) : (
+              <>
+                {settlement.collectedInCents !== 0 && (
+                  <Line label={<span className="caps text-[13px] text-subtle">Paid back</span>} value={money.owed(settlement.collectedInCents)} />
+                )}
+                <Line label={<span className="caps text-[13px] font-semibold">Still to come</span>} value={<span className="font-semibold">{money.owed(settlement.outstandingInCents)}</span>} />
+              </>
+            )}
+          </div>
+        </>
       )}
 
-      <section className="space-y-3" aria-label="Actions">
+      <div className="mt-8 space-y-1">
         <Button variant="outline" className="w-full" onClick={onCopySummary}>
-          <ClipboardCopy /> Copy summary for the group chat
+          Copy summary for the group chat
         </Button>
-        {isOwner &&
-          (locked ? (
-            <Button variant="ghost" className="w-full" onClick={() => dispatch({ type: "bill.lock", locked: false })}>
-              <LockOpen /> Reopen splits
-            </Button>
-          ) : (
-            <div>
-              <Button className="w-full" onClick={onFinalise}>
-                <Lock /> Finalise splits
-              </Button>
-              <p className="mt-2 text-center text-[13px] text-subtle">
-                Stops anyone changing who had what. You can reopen it.
-                {!split.isFullyAllocated && ` ${money.bill(split.unallocated.totalInCents)} still isn't claimed.`}
-              </p>
-            </div>
-          ))}
-        {!isOwner && locked && (
-          <p className="flex items-center justify-center gap-2 text-[13px] text-subtle">
-            <Lock className="h-4 w-4" /> Splits are final. You can still mark payments.
-          </p>
+        {isOwner && (
+          <Button variant="ghost" className="w-full text-subtle" onClick={locked ? () => dispatch({ type: "bill.lock", locked: false }) : onFinalise}>
+            {locked ? "Reopen splits" : "Finalise splits"}
+          </Button>
         )}
-      </section>
+        {!isOwner && locked && <p className="pt-2 text-center text-[13px] text-subtle">Splits are final. You can still mark payments.</p>}
+      </div>
     </div>
   )
 }

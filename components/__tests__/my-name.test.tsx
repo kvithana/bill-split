@@ -33,7 +33,6 @@ describe("MyName", () => {
     render(<MyName />)
     await user.type(screen.getByLabelText("Your name"), "  Kalana {Enter}")
     expect(getMyName()).toBe("Kalana")
-    expect(screen.getByText(/New bills start with you on them/)).toBeTruthy()
   })
 
   it("clearing it stops adding you", async () => {
