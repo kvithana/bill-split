@@ -12,11 +12,11 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Hand, Line, PenTick, PersonTag, Pill, SectionTitle, Stamp } from "./primitives"
 
-function StatusPill({ entry, payerName }: { entry: SettlementEntry; payerName?: string }) {
+function StatusPill({ entry }: { entry: SettlementEntry }) {
   const money = useMoney()
   switch (entry.status) {
     case "payer":
-      return <Pill tone="solid">Paid the bill</Pill>
+      return <span className="caps text-[13px] text-subtle">Paid the bill</span>
     case "paid":
       return <Stamp rotate={-5}>Paid back</Stamp>
     case "partly-paid":
@@ -26,7 +26,8 @@ function StatusPill({ entry, payerName }: { entry: SettlementEntry; payerName?: 
     case "nothing-owed":
       return <Pill>Nothing to pay</Pill>
     case "owes":
-      return payerName ? <Pill>Owes {payerName}</Pill> : null
+      // The heading already says who everyone owes
+      return null
   }
 }
 
@@ -115,8 +116,14 @@ export function SummaryPanel({
       </section>
 
       <section aria-label="What everyone owes">
-        <SectionTitle aside={payer ? `${money.owed(settlement.collectedInCents)} back · ${money.owed(settlement.outstandingInCents)} to go` : undefined}>
-          What everyone owes
+        <SectionTitle
+          aside={
+            payer && settlement.collectedInCents !== 0
+              ? `${money.owed(settlement.collectedInCents)} back · ${money.owed(settlement.outstandingInCents)} to go`
+              : undefined
+          }
+        >
+          {payer ? `What everyone owes ${payer.name}` : "What everyone owes"}
         </SectionTitle>
         {receipt.people.length === 0 ? (
           <p className="py-6 text-sm text-subtle">Nobody has joined yet. Share the bill so people can claim their items.</p>
@@ -138,14 +145,10 @@ export function SummaryPanel({
                     aria-label={`${entry.name}'s breakdown`}
                     className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
                   >
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center gap-1.5">
-                        <PersonTag people={receipt.people} personId={entry.personId} className="h-7 px-2 text-[15px]" />
-                        {isMe && <Hand>(you)</Hand>}
-                      </span>
-                      <span className="mt-1 block">
-                        <StatusPill entry={entry} payerName={payer?.name} />
-                      </span>
+                    <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+                      <PersonTag people={receipt.people} personId={entry.personId} className="h-7 px-2 text-[15px]" />
+                      {isMe && <Hand>(you)</Hand>}
+                      <StatusPill entry={entry} />
                     </span>
                     <span className={cn("text-lg font-semibold tabular-nums", entry.status === "paid" && "text-subtle line-through decoration-2")}>
                       {money.share(entry.personId, entry.shareInCents)}
