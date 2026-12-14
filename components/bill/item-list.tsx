@@ -2,7 +2,7 @@
 
 import type { Person, Receipt, ReceiptAdjustment, ReceiptLineItem } from "@/lib/types"
 import type { Allocation, SplitResult } from "@/lib/split/engine"
-import { formatCurrency } from "@/lib/money"
+import { useMoney } from "./money"
 import { cn } from "@/lib/utils"
 import { Hand, Line, PenTick, PersonTag, Rule } from "./primitives"
 
@@ -22,7 +22,7 @@ function Claimants({ people, allocation, item }: { people: Person[]; allocation:
   return (
     <>
       {ids.map((id) => (
-        <PersonTag key={id} people={people} personId={id}>
+        <PersonTag key={id} people={people} personId={id} className="animate-ink-in">
           {showUnits && (units.get(id) ?? 0) > 1 && <span className="ml-1">×{units.get(id)}</span>}
         </PersonTag>
       ))}
@@ -31,6 +31,7 @@ function Claimants({ people, allocation, item }: { people: Person[]; allocation:
 }
 
 function Status({ allocation }: { allocation: Allocation }) {
+  const money = useMoney()
   if (allocation.overAllocated) return <span className="shrink-0 font-semibold text-danger-text">Amounts don&apos;t add up</span>
   if (allocation.status === "unclaimed") return <span className="shrink-0">Not claimed yet</span>
   if (allocation.status !== "partial") return null
@@ -38,7 +39,7 @@ function Status({ allocation }: { allocation: Allocation }) {
     const left = Math.max(0, allocation.units.quantity - allocation.units.claimed)
     return <span className="shrink-0">{left} of {allocation.units.quantity} left</span>
   }
-  return <span className="shrink-0">{formatCurrency(allocation.unallocatedInCents)} left</span>
+  return <span className="shrink-0">{money.bill(allocation.unallocatedInCents)} left</span>
 }
 
 function Meta({ people, allocation, item }: { people: Person[]; allocation: Allocation; item?: ReceiptLineItem }) {
@@ -52,12 +53,13 @@ function Meta({ people, allocation, item }: { people: Person[]; allocation: Allo
 }
 
 function Amounts({ total, mine }: { total: number; mine: number }) {
+  const money = useMoney()
   return (
     <span className="shrink-0 text-right">
-      <span className="block text-[15px] tabular-nums">{formatCurrency(total)}</span>
+      <span className="block text-[15px] tabular-nums">{money.bill(total)}</span>
       {mine !== 0 && (
         <Hand className="mt-1 block text-[19px]">
-          you {formatCurrency(mine)}
+          you {money.bill(mine)}
         </Hand>
       )}
     </span>
@@ -97,10 +99,10 @@ export function ItemRow({
         onClick={mainAction}
         aria-label={mainLabel}
         aria-pressed={canQuickClaim ? mine > 0 : undefined}
-        className="flex min-h-[60px] min-w-0 flex-1 items-start gap-3 py-3 pl-5 pr-2 text-left"
+        className="group flex min-h-[60px] min-w-0 flex-1 items-start gap-3 py-3 pl-5 pr-2 text-left transition-colors active:bg-ink/[0.04]"
       >
         {canQuickClaim && (
-          <span aria-hidden className="relative mt-0.5 h-5 w-5 shrink-0 border-2 border-ink">
+          <span aria-hidden className="relative mt-0.5 h-5 w-5 shrink-0 border-2 border-ink transition-transform duration-150 group-active:scale-90">
             {mine > 0 && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" />}
           </span>
         )}
@@ -116,7 +118,7 @@ export function ItemRow({
         type="button"
         onClick={() => onOpen(item.id)}
         aria-label={`Split options for ${item.name}`}
-        className="flex min-w-[5.5rem] shrink-0 items-start justify-end py-3 pr-5 text-right"
+        className="flex min-w-[5.5rem] shrink-0 items-start justify-end py-3 pr-5 text-right transition-colors active:bg-ink/[0.04]"
       >
         <Amounts total={item.totalPriceInCents} mine={myAmount} />
       </button>
@@ -169,6 +171,7 @@ export function ItemList({
   onToggleMine: (item: ReceiptLineItem, portions: number) => void
   onOpen: (id: string) => void
 }) {
+  const money = useMoney()
   const locked = Boolean(receipt.isSettled)
   const byId = new Map(split.allocations.map((a) => [a.id, a]))
   const toClaim = split.allocations.filter((a) => a.kind === "item" && (a.status === "unclaimed" || a.status === "partial")).length
@@ -196,7 +199,7 @@ export function ItemList({
       {receipt.adjustments.length > 0 && (
         <>
           <Rule className="mx-5 mt-2" />
-          <Line className="px-5 pb-1 pt-3 text-[15px]" label={<span className="caps text-[13px] text-subtle">Subtotal</span>} value={formatCurrency(split.itemsTotalInCents)} />
+          <Line className="px-5 pb-1 pt-3 text-[15px]" label={<span className="caps text-[13px] text-subtle">Subtotal</span>} value={money.bill(split.itemsTotalInCents)} />
           <ul aria-label="Charges and discounts">
             {receipt.adjustments.map((adj) => (
               <AdjustmentRow key={adj.id} adjustment={adj} allocation={byId.get(adj.id)!} meId={meId} onOpen={onOpen} />
@@ -209,7 +212,7 @@ export function ItemList({
         <Rule double />
         <div className="flex items-baseline justify-between py-3">
           <span className="text-xl font-bold uppercase tracking-[0.06em]">Total</span>
-          <span className="text-2xl font-bold tabular-nums">{formatCurrency(split.totalInCents)}</span>
+          <span className="text-2xl font-bold tabular-nums">{money.bill(split.totalInCents)}</span>
         </div>
         <Rule double />
       </div>

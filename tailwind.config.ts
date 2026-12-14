@@ -62,11 +62,18 @@ export default {
           "100%": { opacity: "1", transform: "scale(1) rotate(var(--stamp-rotate, -8deg))" },
         },
         "print-line": { from: { clipPath: "inset(0 100% 0 0)" }, to: { clipPath: "inset(0 0 0 0)" } },
+        // A receipt feeding out of the printer: slides up into place as it settles
+        "receipt-in": { from: { opacity: "0", transform: "translateY(24px)" }, to: { opacity: "1", transform: "translateY(0)" } },
+        "stub-in": { from: { transform: "translateY(110%)" }, to: { transform: "translateY(0)" } },
+        "ink-in": { from: { opacity: "0", transform: "scale(0.85)" }, to: { opacity: "1", transform: "scale(1)" } },
       },
       animation: {
         "pen-stroke": "pen-stroke 280ms ease-out both",
         "stamp-in": "stamp-in 260ms cubic-bezier(.2,.9,.3,1.2) both",
         "print-line": "print-line 900ms steps(24) infinite",
+        "receipt-in": "receipt-in 420ms cubic-bezier(.2,.8,.2,1) both",
+        "stub-in": "stub-in 320ms cubic-bezier(.2,.8,.2,1) both",
+        "ink-in": "ink-in 180ms cubic-bezier(.2,.8,.2,1.3) both",
       },
     },
   },

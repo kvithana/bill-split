@@ -1,6 +1,7 @@
 import type { Receipt, ReceiptScan } from "@/lib/types"
 import { generateId } from "@/lib/id"
 import { normalizeReceipt } from "@/lib/split/normalize"
+import { isCurrencyCode } from "@/lib/currency"
 
 /**
  * Turn an OCR scan into a fresh bill. Scanned claims are never trusted: every line item
@@ -15,7 +16,12 @@ export function createReceiptFromScan(
     createdAt: options.now ?? new Date().toISOString(),
     people: [],
     imageUrl: options.imageUrl,
-    metadata: scan.metadata,
+    metadata: {
+      businessName: scan.metadata.businessName,
+      totalInCents: scan.metadata.totalInCents,
+      dateAsISOString: scan.metadata.dateAsISOString,
+      ...(isCurrencyCode(scan.metadata.currency?.toUpperCase()) ? { currency: scan.metadata.currency!.toUpperCase() } : {}),
+    },
     lineItems: scan.lineItems.map((item) => ({
       id: generateId(),
       name: item.name,

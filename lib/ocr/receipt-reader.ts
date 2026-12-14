@@ -72,5 +72,7 @@ Note that adjustments are things such as credit card surcharges, tips, holiday s
 You can rename these to a more descriptive name if necessary. 
 Wait and validate the entries to ensure they are correct.
 Leave \`splitting\` fields on line items undefined.
+Amounts are in the receipt's own currency, times 100 (so ¥1,200 is 120000 and $12.50 is 1250).
+Set metadata.currency to the ISO 4217 code (e.g. AUD, USD, JPY, KRW, EUR) only when the receipt makes it clear from a symbol, code, address or language; otherwise leave it out.
 For adjustments (additional charges), default to proportional splitting of each charge across diners based on their share of the line items: use splitting.method \`proportional\` and omit \`portions\`, or omit the entire \`splitting\` object. Only use \`equal\` or \`manual\` when the receipt text clearly implies an even split or fixed assignment.
 `

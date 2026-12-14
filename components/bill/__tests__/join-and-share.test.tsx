@@ -39,7 +39,7 @@ describe("JoinScreen", () => {
 
   it("typing an existing name continues as them instead of creating a duplicate", async () => {
     const { onPick, onCreate } = setup()
-    await userEvent.type(screen.getByLabelText(/Add your name/), "ALEX")
+    await userEvent.type(screen.getByLabelText(/Add your name|your name/), "ALEX")
     expect(screen.getByRole("button", { name: "I'm Alex" })).toBeTruthy()
     await userEvent.click(screen.getByRole("button", { name: "I'm Alex" }))
     expect(onPick).toHaveBeenCalledWith(alex)
@@ -57,7 +57,7 @@ describe("JoinScreen", () => {
     render(
       <JoinScreen receipt={receipt} split={computeSplit(receipt)} onPick={vi.fn()} onCreate={() => ({ ok: false, error: "This bill is finalised." })} />
     )
-    await userEvent.type(screen.getByLabelText(/Add your name/), "Kim{Enter}")
+    await userEvent.type(screen.getByLabelText(/Add your name|your name/), "Kim{Enter}")
     expect(screen.getByRole("alert").textContent).toBe("This bill is finalised.")
   })
 

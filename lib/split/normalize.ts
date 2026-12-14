@@ -156,6 +156,15 @@ export function normalizeReceipt<T extends Receipt>(receipt: T): T {
     metadata.dateAsISOString = rawMetadata.dateAsISOString
   if (typeof rawMetadata.paidBy === "string" && peopleIds.has(rawMetadata.paidBy))
     metadata.paidBy = rawMetadata.paidBy
+  const code = (v: unknown) => (typeof v === "string" && /^[A-Z]{3}$/.test(v) ? v : undefined)
+  const currency = code(rawMetadata.currency)
+  if (currency) {
+    metadata.currency = currency
+    const conv: Loose = isObject(rawMetadata.conversion) ? rawMetadata.conversion : {}
+    const home = code(conv.currency)
+    const total = int(conv.totalInCents)
+    if (home && home !== currency && total !== null && total > 0) metadata.conversion = { currency: home, totalInCents: total }
+  }
 
   return {
     ...receipt,

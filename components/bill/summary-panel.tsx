@@ -7,21 +7,22 @@ import type { SplitResult } from "@/lib/split/engine"
 import type { Settlement, SettlementEntry } from "@/lib/split/settlement"
 import type { Op, Role } from "@/lib/split/ops"
 import type { DispatchResult } from "@/lib/client/bill-sync"
-import { formatCurrency } from "@/lib/money"
+import { useMoney } from "./money"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { Hand, Line, PenTick, PersonTag, Pill, SectionTitle, Stamp } from "./primitives"
 
 function StatusPill({ entry, payerName }: { entry: SettlementEntry; payerName?: string }) {
+  const money = useMoney()
   switch (entry.status) {
     case "payer":
       return <Pill tone="solid">Paid the bill</Pill>
     case "paid":
       return <Stamp rotate={-5}>Paid back</Stamp>
     case "partly-paid":
-      return <Pill tone="danger">Owes {formatCurrency(entry.outstandingInCents)} more</Pill>
+      return <Pill tone="danger">Owes {money.owed(entry.outstandingInCents)} more</Pill>
     case "overpaid":
-      return <Pill tone="brand">Owed {formatCurrency(-entry.outstandingInCents)} back</Pill>
+      return <Pill tone="brand">Owed {money.owed(-entry.outstandingInCents)} back</Pill>
     case "nothing-owed":
       return <Pill>Nothing to pay</Pill>
     case "owes":
@@ -50,6 +51,7 @@ export function SummaryPanel({
   onCopySummary: () => void
   onFinalise: () => void
 }) {
+  const money = useMoney()
   const [expanded, setExpanded] = useState<string | null>(meId)
   const isOwner = role === "owner"
   const locked = Boolean(receipt.isSettled)
@@ -61,7 +63,7 @@ export function SummaryPanel({
         <section aria-label="Still to claim">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="caps text-[13px] font-bold">Still to claim</h2>
-            <span className="text-lg font-bold tabular-nums">{formatCurrency(split.unallocated.totalInCents)}</span>
+            <span className="text-lg font-bold tabular-nums">{money.bill(split.unallocated.totalInCents)}</span>
           </div>
           <p className="mt-1 text-[13px] text-subtle">Totals below go up as these are claimed. Tap one to split it.</p>
           <ul className="mt-2">
@@ -69,7 +71,7 @@ export function SummaryPanel({
               <li key={line.id}>
                 <button type="button" onClick={() => onOpenLine(line.id)} className="flex min-h-11 w-full items-center gap-2 py-1.5 text-left">
                   <span className="min-w-0 flex-1">
-                    <Line label={<span className="text-[15px] uppercase">{line.name}</span>} value={<span className="text-[15px]">{formatCurrency(line.amountInCents)}</span>} />
+                    <Line label={<span className="text-[15px] uppercase">{line.name}</span>} value={<span className="text-[15px]">{money.bill(line.amountInCents)}</span>} />
                     {line.detail && <span className="block truncate text-[13px] text-subtle">{line.detail}</span>}
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-subtle" />
@@ -113,7 +115,7 @@ export function SummaryPanel({
       </section>
 
       <section aria-label="What everyone owes">
-        <SectionTitle aside={payer ? `${formatCurrency(settlement.collectedInCents)} back · ${formatCurrency(settlement.outstandingInCents)} to go` : undefined}>
+        <SectionTitle aside={payer ? `${money.owed(settlement.collectedInCents)} back · ${money.owed(settlement.outstandingInCents)} to go` : undefined}>
           What everyone owes
         </SectionTitle>
         {receipt.people.length === 0 ? (
@@ -146,7 +148,8 @@ export function SummaryPanel({
                       </span>
                     </span>
                     <span className={cn("text-lg font-semibold tabular-nums", entry.status === "paid" && "text-subtle line-through decoration-2")}>
-                      {formatCurrency(entry.shareInCents)}
+                      {money.share(entry.personId, entry.shareInCents)}
+                      {money.home && entry.shareInCents !== 0 && <span className="block text-[13px] font-normal text-subtle">{money.bill(entry.shareInCents)}</span>}
                     </span>
                     <ChevronDown className={cn("h-5 w-5 shrink-0 text-subtle transition-transform", isOpen && "rotate-180")} />
                   </button>
@@ -156,14 +159,14 @@ export function SummaryPanel({
                       {person.lines.length === 0 && <p className="text-sm text-subtle">Nothing claimed yet.</p>}
                       {person.lines.map((line) => (
                         <div key={line.id}>
-                          <Line label={<span className="uppercase">{line.name}</span>} value={formatCurrency(line.amountInCents)} />
+                          <Line label={<span className="uppercase">{line.name}</span>} value={money.bill(line.amountInCents)} />
                           {line.detail && <span className="block text-[13px] text-subtle">{line.detail}</span>}
                         </div>
                       ))}
                       {isPaid && entry.paidAt && (
                         <p className="pt-1">
                           <Hand>
-                            Paid {formatCurrency(entry.paidInCents)} on {new Date(entry.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
+                            Paid {money.owed(entry.paidInCents)} on {new Date(entry.paidAt).toLocaleDateString(undefined, { day: "numeric", month: "short" })}
                           </Hand>
                         </p>
                       )}
@@ -173,7 +176,7 @@ export function SummaryPanel({
                             <>
                               {entry.status !== "paid" && (
                                 <Button size="sm" variant="secondary" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: true })}>
-                                  Update to {formatCurrency(entry.shareInCents)}
+                                  Update to {money.share(entry.personId, entry.shareInCents)}
                                 </Button>
                               )}
                               <Button size="sm" variant="ghost" onClick={() => dispatch({ type: "payment.mark", personId: entry.personId, paid: false })}>
@@ -221,7 +224,7 @@ export function SummaryPanel({
               </Button>
               <p className="mt-2 text-center text-[13px] text-subtle">
                 Stops anyone changing who had what. You can reopen it.
-                {!split.isFullyAllocated && ` ${formatCurrency(split.unallocated.totalInCents)} still isn't claimed.`}
+                {!split.isFullyAllocated && ` ${money.bill(split.unallocated.totalInCents)} still isn't claimed.`}
               </p>
             </div>
           ))}

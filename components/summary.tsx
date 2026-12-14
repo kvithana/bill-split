@@ -6,7 +6,7 @@ import { Trash2 } from "lucide-react"
 import { differenceInDays, format, formatDistanceToNow } from "date-fns"
 import type { Receipt } from "@/lib/types"
 import { computeSplit } from "@/lib/split/engine"
-import { formatCurrency } from "@/lib/money"
+import { makeMoney } from "@/lib/currency"
 
 interface SummaryProps {
   receipt: Receipt
@@ -24,6 +24,7 @@ function when(date: string) {
 export default function Summary({ receipt, onDelete, onClick, isOwner = true }: SummaryProps) {
   const { metadata, billName, createdAt, people } = receipt
   const split = useMemo(() => computeSplit(receipt), [receipt])
+  const money = useMemo(() => makeMoney(receipt, split), [receipt, split])
   const dragControls = useDragControls()
   const x = useMotionValue(0)
   const [dragged, setDragged] = useState(false)
@@ -67,9 +68,9 @@ export default function Summary({ receipt, onDelete, onClick, isOwner = true }: 
             <span className="block text-[13px] text-subtle">{details.join(" · ")}</span>
           </span>
           <span className="shrink-0 text-right">
-            <span className="block text-[15px] tabular-nums">{formatCurrency(split.totalInCents)}</span>
+            <span className="block text-[15px] tabular-nums">{money.bill(split.totalInCents)}</span>
             {!split.isFullyAllocated && people.length > 0 && (
-              <span className="block text-[13px] text-subtle tabular-nums">{formatCurrency(split.unallocated.totalInCents)} open</span>
+              <span className="block text-[13px] text-subtle tabular-nums">{money.bill(split.unallocated.totalInCents)} open</span>
             )}
           </span>
         </button>

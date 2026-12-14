@@ -330,3 +330,40 @@ describe("editing items", () => {
     expect(latest.lineItems).toHaveLength(3)
   })
 })
+
+describe("paying in another currency", () => {
+  const trip = () =>
+    bill({
+      people: [alex, sam],
+      metadata: { businessName: "Ichiran", totalInCents: 0 },
+      lineItems: [
+        item("ramen", 200000, { name: "Ramen", splitting: { method: "units", portions: [{ personId: alex.id, portions: 1 }] } }),
+        item("gyoza", 100000, { name: "Gyoza", splitting: { method: "units", portions: [{ personId: sam.id, portions: 1 }] } }),
+      ],
+    })
+
+  it("sets the receipt's currency, then shows shares in what it cost you", async () => {
+    vi.stubGlobal("localStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} })
+    const user = userEvent.setup()
+    render(<Harness initial={trip()} />)
+
+    await user.click(screen.getByRole("tab", { name: "Edit" }))
+    await user.click(screen.getByRole("button", { name: "Receipt currency" }))
+    await user.type(screen.getByLabelText("Search currencies"), "yen")
+    await user.click(screen.getByRole("option", { name: /JPY/ }))
+    expect(latest.metadata.currency).toBe("JPY")
+
+    await user.click(screen.getByRole("button", { name: "Your currency" }))
+    await user.type(screen.getByLabelText("Search currencies"), "aud")
+    await user.click(screen.getByRole("option", { name: /AUD/ }))
+    await user.type(screen.getByLabelText("Cost in AUD"), "30")
+    await user.click(screen.getByRole("button", { name: "Convert shares" }))
+    expect(latest.metadata.conversion).toEqual({ currency: "AUD", totalInCents: 3000 })
+
+    await user.click(screen.getByRole("tab", { name: "Items" }))
+    expect(screen.getAllByText("¥2,000").length).toBeGreaterThan(0)
+    // Alex had two thirds of a A$30 bill
+    expect(screen.getByText("A$20.00")).toBeTruthy()
+    vi.unstubAllGlobals()
+  })
+})

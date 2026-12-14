@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { receipts } from "@/lib/server/receipt-repository"
 import { computeSplit } from "@/lib/split/engine"
-import { formatCurrency } from "@/lib/money"
+import { formatMoney } from "@/lib/currency"
 import { isValidToken } from "@/lib/id"
 import { BillPage } from "@/components/bill/bill-page"
 
@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const receipt = await receipts.getByShareKey(key)
     if (!receipt) return { title: "Bill not found", description: "This link has expired or was reset." }
     const venue = receipt.metadata.businessName || receipt.billName || "a bill"
-    const total = formatCurrency(computeSplit(receipt).totalInCents)
+    const total = formatMoney(computeSplit(receipt).totalInCents, receipt.metadata.currency)
     const description = `Split ${total} at ${venue}. Tap what you had and see what you owe.`
     return {
       title: `Split ${venue}`,

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react"
 import { Check, Lock, UserPlus } from "lucide-react"
 import type { Receipt } from "@/lib/types"
-import { formatCurrency } from "@/lib/money"
+import { useMoney } from "./money"
 import { allocationFor, computeSplit } from "@/lib/split/engine"
 import {
   applyOp,
@@ -105,6 +105,7 @@ export function SplitEditor({
   onAddPerson: (name: string) => DispatchResult
   onClose: () => void
 }) {
+  const money = useMoney()
   const initial = useMemo(() => draftFrom(receipt, targetId), [receipt, targetId])
   const [draft, setDraft] = useState<Draft>(initial.draft)
   const [newName, setNewName] = useState("")
@@ -161,15 +162,15 @@ export function SplitEditor({
     const unclaimed = preview.allocation?.unallocatedInCents ?? 0
     switch (draft.method) {
       case "units":
-        return `${Math.min(claimedUnits, quantity)} of ${quantity} taken${unclaimed ? ` · ${formatCurrency(unclaimed)} unclaimed` : ""}`
+        return `${Math.min(claimedUnits, quantity)} of ${quantity} taken${unclaimed ? ` · ${money.bill(unclaimed)} unclaimed` : ""}`
       case "shares": {
         const n = Object.values(draft.portions).filter((x) => x > 0).length
         return n === 0 ? "Nobody yet. Tick who shared it." : `Split between ${n} ${n === 1 ? "person" : "people"}`
       }
       case "exact":
-        return total - exactSum === 0 ? "Fully assigned" : `${formatCurrency(total - exactSum)} left to assign`
+        return total - exactSum === 0 ? "Fully assigned" : `${money.bill(total - exactSum)} left to assign`
       default:
-        return receipt.people.length === 0 ? "Add people to split this" : unclaimed ? `${formatCurrency(unclaimed)} waits on unclaimed items` : "Fully assigned"
+        return receipt.people.length === 0 ? "Add people to split this" : unclaimed ? `${money.bill(unclaimed)} waits on unclaimed items` : "Fully assigned"
     }
   })()
 
@@ -230,7 +231,7 @@ export function SplitEditor({
         )}
         {draft.method !== "exact" && (
           <span className={cn("w-[4.5rem] shrink-0 text-right text-[15px] tabular-nums", amountFor(person.id) === 0 ? "text-subtle/60" : "font-medium")}>
-            {formatCurrency(amountFor(person.id))}
+            {money.bill(amountFor(person.id))}
           </span>
         )}
       </li>
@@ -240,7 +241,7 @@ export function SplitEditor({
   return (
     <Sheet
       title={name || (kind === "item" ? "Item" : "Charge")}
-      subtitle={`${formatCurrency(total)}${kind === "item" && quantity > 1 ? ` · ${quantity} at ${formatCurrency(Math.round(total / quantity))} each` : ""}`}
+      subtitle={`${money.bill(total)}${kind === "item" && quantity > 1 ? ` · ${quantity} at ${money.bill(Math.round(total / quantity))} each` : ""}`}
     >
       {locked && (
         <p className="mt-4 flex items-center gap-2 rounded-xl bg-zone px-4 py-3 text-[15px]">

@@ -5,6 +5,8 @@ import { Minus, Plus } from "lucide-react"
 import type { Person } from "@/lib/types"
 import { getColorForPerson, textOn } from "@/lib/colors"
 import { centsToInput, parseMoney } from "@/lib/money"
+import { currencySymbol, fractionDigits } from "@/lib/currency"
+import { useMoney } from "./money"
 import { cn } from "@/lib/utils"
 
 /** Each person's pen colour. */
@@ -134,7 +136,8 @@ export function MoneyInput({
   label,
   className,
   allowNegative = true,
-  placeholder = "0.00",
+  placeholder,
+  symbol,
 }: {
   cents: number | null
   onChange: (cents: number | null) => void
@@ -142,10 +145,17 @@ export function MoneyInput({
   className?: string
   allowNegative?: boolean
   placeholder?: string
+  /** Currency symbol shown in the field; the bill's own by default. */
+  symbol?: string
 }) {
-  const [text, setText] = useState(cents === null ? "" : centsToInput(cents))
+  const money = useMoney()
+  const sign = symbol ?? currencySymbol(money.currency)
+  // Yen, won…: whole amounts only, so no ".00" in the field
+  const whole = !symbol && fractionDigits(money.currency) === 0
+  const toText = (c: number) => (whole ? String(Math.round(c / 100)) : centsToInput(c))
+  const [text, setText] = useState(cents === null ? "" : toText(cents))
   useEffect(() => {
-    if (parseMoney(text) !== cents) setText(cents === null ? "" : centsToInput(cents))
+    if (parseMoney(text) !== cents) setText(cents === null ? "" : toText(cents))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only react to outside changes
   }, [cents])
 
@@ -154,13 +164,13 @@ export function MoneyInput({
 
   return (
     <div className={cn("relative", className)}>
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-subtle">$</span>
+      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-base text-subtle">{sign}</span>
       <input
         aria-label={label}
         aria-invalid={invalid || undefined}
         inputMode="decimal"
         autoComplete="off"
-        placeholder={placeholder}
+        placeholder={placeholder ?? (whole ? "0" : "0.00")}
         value={text}
         onChange={(e) => {
           setText(e.target.value)
@@ -168,9 +178,10 @@ export function MoneyInput({
           onChange(next === null || (!allowNegative && next < 0) ? null : next)
         }}
         onBlur={() => {
-          if (parsed !== null && !invalid) setText(centsToInput(parsed))
+          if (parsed !== null && !invalid) setText(toText(parsed))
         }}
-        className={cn(fieldClass, "pl-7 text-right tabular-nums", invalid && "border-danger focus:border-danger")}
+        style={{ paddingLeft: `calc(1.1rem + ${sign.length}ch)` }}
+        className={cn(fieldClass, "text-right tabular-nums", invalid && "border-danger focus:border-danger")}
       />
     </div>
   )

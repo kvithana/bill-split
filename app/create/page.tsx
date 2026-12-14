@@ -18,7 +18,7 @@ export default function CreatePage() {
               <ArrowLeft className="h-5 w-5" />
             </Link>
           </div>
-          <div className="paper-shadow mt-2">
+          <div className="paper-shadow mt-2 animate-receipt-in">
             <div className="paper torn-both px-5 pb-10 pt-9">
               <header className="text-center">
                 <p className="caps text-[13px] text-subtle">Split // it</p>

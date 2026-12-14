@@ -38,6 +38,8 @@ export const AdjustmentSplittingInput = z.discriminatedUnion("method", [
   z.object({ method: z.literal("exact"), amounts: z.array(AmountInput) }),
 ])
 
+const currencyCode = z.string().regex(/^[A-Z]{3}$/)
+
 export const OpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("person.add"), person: z.object({ id, name }) }),
   z.object({ type: z.literal("person.rename"), personId: id, name }),
@@ -76,6 +78,11 @@ export const OpSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("bill.setPayer"), personId: id.nullable() }),
   z.object({ type: z.literal("payment.mark"), personId: id, paid: z.boolean() }),
   z.object({ type: z.literal("bill.lock"), locked: z.boolean() }),
+  z.object({
+    type: z.literal("bill.currency"),
+    currency: currencyCode.nullable(),
+    conversion: z.object({ currency: currencyCode, totalInCents: z.number().int().positive().max(1e13) }).nullable(),
+  }),
 ])
 
 export type Op = z.infer<typeof OpSchema>
@@ -111,10 +118,12 @@ const OWNER_ONLY = new Set<Op["type"]>([
   "bill.update",
   "bill.setPayer",
   "bill.lock",
+  "bill.currency",
 ])
 
 /** Once a bill is finalised only settling-up operations are allowed. */
-const ALLOWED_WHEN_LOCKED = new Set<Op["type"]>(["payment.mark", "bill.setPayer", "bill.lock"])
+// Currency only changes how amounts are shown, so it can be set after finalising (card statements arrive late).
+const ALLOWED_WHEN_LOCKED = new Set<Op["type"]>(["payment.mark", "bill.setPayer", "bill.lock", "bill.currency"])
 
 function fail(code: OpErrorCode, message: string): never {
   throw new OpError(code, message)
@@ -250,6 +259,17 @@ function applyUnchecked(receipt: Receipt, op: Op, ctx: OpContext): Receipt {
         metadata,
         ...(op.billName !== undefined ? { billName: op.billName.trim() } : {}),
       }
+    }
+
+    case "bill.currency": {
+      if (op.conversion && !op.currency) fail("invalid", "Choose the receipt's currency first.")
+      if (op.conversion && op.conversion.currency === op.currency) fail("invalid", "That's the same currency as the receipt.")
+      const metadata = { ...receipt.metadata }
+      if (op.currency) metadata.currency = op.currency
+      else delete metadata.currency
+      if (op.conversion) metadata.conversion = { currency: op.conversion.currency, totalInCents: op.conversion.totalInCents }
+      else delete metadata.conversion
+      return { ...receipt, metadata }
     }
 
     case "bill.setPayer": {

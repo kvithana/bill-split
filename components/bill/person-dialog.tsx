@@ -5,7 +5,7 @@ import type { Person, Receipt } from "@/lib/types"
 import type { Role } from "@/lib/split/ops"
 import type { DispatchResult } from "@/lib/client/bill-sync"
 import type { SplitResult } from "@/lib/split/engine"
-import { formatCurrency } from "@/lib/money"
+import { useMoney } from "./money"
 import { Button } from "@/components/ui/button"
 import { Sheet, signatureClass } from "./primitives"
 
@@ -31,6 +31,7 @@ export function PersonDialog({
   onSetMe: (person: Person | null) => void
   onClose: () => void
 }) {
+  const money = useMoney()
   const [name, setName] = useState(person.name)
   const [error, setError] = useState<string | null>(null)
   const [confirmRemove, setConfirmRemove] = useState(false)
@@ -47,7 +48,7 @@ export function PersonDialog({
   return (
     <Sheet
       title={person.name}
-      subtitle={claims === 0 ? "Hasn't claimed anything yet" : `${formatCurrency(total)} across ${claims} ${claims === 1 ? "line" : "lines"}`}
+      subtitle={claims === 0 ? "Hasn't claimed anything yet" : `${money.bill(total)} across ${claims} ${claims === 1 ? "line" : "lines"}`}
     >
       <form
         className="mt-6"
@@ -98,7 +99,7 @@ export function PersonDialog({
             <div className="rounded-xl bg-danger/10 p-4 text-[15px]">
               <p>
                 Remove {person.name}?{" "}
-                {claims > 0 ? `Their ${formatCurrency(total)} goes back to unclaimed.` : "They haven't claimed anything."}
+                {claims > 0 ? `Their ${money.bill(total)} goes back to unclaimed.` : "They haven't claimed anything."}
               </p>
               <div className="mt-3 flex gap-2">
                 <Button size="sm" variant="ghost" onClick={() => setConfirmRemove(false)}>

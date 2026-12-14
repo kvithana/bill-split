@@ -82,6 +82,15 @@ export const ReceiptMetadataSchema = z.object({
   dateAsISOString: z.string().optional(),
   /** Person who paid the bill at the venue; everyone else owes them. */
   paidBy: z.string().optional(),
+  /** ISO 4217 code of the receipt's currency (e.g. "JPY"). Unset means plain "$". */
+  currency: z.string().regex(/^[A-Z]{3}$/).optional(),
+  /** What the bill actually cost in the payer's home currency (e.g. from a card statement). */
+  conversion: z
+    .object({
+      currency: z.string().regex(/^[A-Z]{3}$/),
+      totalInCents: z.number().int().positive(),
+    })
+    .optional(),
 })
 
 export const ReceiptSchema = z.object({
@@ -132,6 +141,8 @@ export const ReceiptScanSchema = z.object({
     businessName: z.string().optional(),
     totalInCents: z.number(),
     dateAsISOString: z.string().optional(),
+    /** ISO 4217 code if the receipt makes the currency clear (symbol, country, language). */
+    currency: z.string().optional(),
   }),
   lineItems: z.array(ReceiptScanLineItemSchema),
   adjustments: z.array(ReceiptScanAdjustmentSchema),

@@ -5,11 +5,12 @@ import { Plus, Trash2 } from "lucide-react"
 import type { Receipt } from "@/lib/types"
 import type { Op } from "@/lib/split/ops"
 import type { DispatchResult } from "@/lib/client/bill-sync"
-import { formatCurrency } from "@/lib/money"
+import { useMoney } from "./money"
 import { generateId } from "@/lib/id"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { fieldClass, MoneyInput, SectionTitle } from "./primitives"
+import { fieldClass, MoneyInput, Rule, SectionTitle } from "./primitives"
+import { CurrencySettings } from "./currency-settings"
 
 type ItemDraft = { id: string; name: string; quantity: string; cents: number | null; isNew?: boolean }
 type AdjustmentDraft = { id: string; name: string; cents: number | null; isNew?: boolean }
@@ -84,6 +85,7 @@ export function EditItems({
   dispatch: (...ops: Op[]) => DispatchResult
   onDone: () => void
 }) {
+  const money = useMoney()
   const [draft, setDraft] = useState<EditDraft>(() => draftFromReceipt(receipt))
   const [error, setError] = useState<string | null>(null)
   const [showProblems, setShowProblems] = useState(false)
@@ -121,7 +123,12 @@ export function EditItems({
   }
 
   if (locked) {
-    return <p className="px-4 py-10 text-center text-base text-subtle">This bill is finalised. Reopen splits from Summary to edit items.</p>
+    return (
+      <div className="space-y-8 px-4 pb-10 pt-5">
+        <p className="text-center text-base text-subtle">This bill is finalised. Reopen splits from Summary to edit items.</p>
+        <CurrencySettings receipt={receipt} dispatch={dispatch} />
+      </div>
+    )
   }
 
   return (
@@ -235,11 +242,11 @@ export function EditItems({
       <section className="rounded-2xl bg-zone p-4 text-[15px]">
         <div className="flex items-baseline justify-between">
           <span className="font-display text-lg font-semibold">New total</span>
-          <span className="font-display text-xl font-semibold tabular-nums">{formatCurrency(total)}</span>
+          <span className="font-display text-xl font-semibold tabular-nums">{money.bill(total)}</span>
         </div>
         {mismatch && (
           <p className="mt-2 text-[15px] text-subtle">
-            The receipt says {formatCurrency(printed)}, which is {formatCurrency(Math.abs(total - printed))} {total > printed ? "less" : "more"}. Check for a missed or doubled line.
+            The receipt says {money.bill(printed)}, which is {money.bill(Math.abs(total - printed))} {total > printed ? "less" : "more"}. Check for a missed or doubled line.
           </p>
         )}
         {removedWithClaims.length > 0 && (
@@ -267,6 +274,9 @@ export function EditItems({
           Save changes
         </Button>
       </div>
+
+      <Rule />
+      <CurrencySettings receipt={receipt} dispatch={dispatch} />
     </div>
   )
 }

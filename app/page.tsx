@@ -11,7 +11,7 @@ export default function Home() {
     <div className="min-h-dvh bg-counter px-3 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div className="mx-auto max-w-[460px]">
         {/* One receipt, fresh off the printer */}
-        <div className="paper-shadow">
+        <div className="paper-shadow animate-receipt-in">
           <div className="paper torn-bottom pb-10 pt-[max(2.75rem,calc(env(safe-area-inset-top)+1.5rem))]">
             <header className="px-6 text-center">
               <h1 className="text-[32px] font-bold uppercase leading-none tracking-[0.04em]">Split // it</h1>

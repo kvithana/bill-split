@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo, useState } from "react"
+import { motion } from "framer-motion"
 import Link from "next/link"
 import { ArrowLeft, Check, ChevronRight, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
 import type { Person, ReceiptLineItem } from "@/lib/types"
@@ -10,7 +11,8 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import { computeSplit } from "@/lib/split/engine"
 import { computeSettlement } from "@/lib/split/settlement"
 import { summaryText } from "@/lib/split/summary-text"
-import { formatCurrency } from "@/lib/money"
+import { makeMoney } from "@/lib/currency"
+import { MoneyProvider } from "./money"
 import { generateId } from "@/lib/id"
 import { shareUrl } from "@/lib/client/api"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
@@ -65,11 +67,18 @@ export function BillScreen({
   const { receipt, role, dispatch } = bill
   const split = useMemo(() => computeSplit(receipt), [receipt])
   const settlement = useMemo(() => computeSettlement(receipt, split), [receipt, split])
+  const money = useMemo(() => makeMoney(receipt, split), [receipt, split])
   const isOwner = role === "owner"
   const locked = Boolean(receipt.isSettled)
   const meId = me?.id ?? null
 
-  const [tab, setTab] = useState<Tab>("items")
+  const [tab, setTabState] = useState<Tab>("items")
+  const [tabDirection, setTabDirection] = useState<"left" | "right">("right")
+  const tabOrder: Tab[] = ["items", "summary", "edit"]
+  const setTab = (next: Tab) => {
+    setTabDirection(tabOrder.indexOf(next) >= tabOrder.indexOf(tab) ? "right" : "left")
+    setTabState(next)
+  }
   const [editing, setEditing] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
   const [personId, setPersonId] = useState<string | null>(null)
@@ -120,6 +129,7 @@ export function BillScreen({
   const showShareBar = Boolean(me) && tab === "items"
 
   return (
+    <MoneyProvider money={money}>
     <div className={cn("min-h-dvh bg-counter", showShareBar ? "pb-[calc(96px+env(safe-area-inset-bottom))]" : "pb-10")}>
       <div className="mx-auto max-w-[460px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
         {/* On the counter, above the receipt */}
@@ -142,7 +152,7 @@ export function BillScreen({
           )}
         </div>
 
-        <div className="paper-shadow mt-2">
+        <div className="paper-shadow mt-2 animate-receipt-in">
           <article className="paper torn-both relative">
             {/* Till header */}
             <header className="relative px-5 pb-5 pt-8 text-center">
@@ -163,7 +173,10 @@ export function BillScreen({
 
             {/* Key figures */}
             <section className="px-5 pb-2 pt-4" aria-label="Bill overview">
-              <Line label={<span className="caps text-[13px] text-subtle">Bill total</span>} value={<span className="text-lg font-bold">{formatCurrency(split.totalInCents)}</span>} />
+              <Line label={<span className="caps text-[13px] text-subtle">Bill total</span>} value={<span className="text-lg font-bold">{money.bill(split.totalInCents)}</span>} />
+              {money.home && (
+                <Line label={<span className="caps text-[13px] text-subtle">Charged in {money.home.currency}</span>} value={<span className="text-[15px]">{money.owed(split.totalInCents)}</span>} />
+              )}
               <Line
                 className="mt-1"
                 label={<span className="caps text-[13px] text-subtle">Left to claim</span>}
@@ -173,7 +186,7 @@ export function BillScreen({
                       None <PenTick className="h-6 w-6 text-brand-text" />
                     </span>
                   ) : (
-                    <span className="text-lg font-bold">{formatCurrency(split.unallocated.totalInCents)}</span>
+                    <span className="text-lg font-bold">{money.bill(split.unallocated.totalInCents)}</span>
                   )
                 }
               />
@@ -247,17 +260,24 @@ export function BillScreen({
                     aria-selected={tab === value}
                     onClick={() => setTab(value)}
                     className={cn(
-                      "-mb-[2px] h-11 border-b-[3px] text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors",
-                      tab === value ? "border-ink text-ink" : "border-transparent text-subtle hover:text-ink"
+                      "relative h-11 text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors",
+                      tab === value ? "text-ink" : "text-subtle hover:text-ink"
                     )}
                   >
                     {label}
+                    {tab === value && (
+                      <motion.span layoutId="tab-underline" aria-hidden className="absolute inset-x-0 -bottom-[2px] h-[3px] bg-ink" transition={{ type: "spring", stiffness: 520, damping: 40 }} />
+                    )}
                   </button>
                 ))}
               </div>
             </nav>
 
-            <main role="tabpanel">
+            <main
+              role="tabpanel"
+              key={tab}
+              className={cn("animate-in fade-in-0 duration-200 ease-out", tabDirection === "right" ? "slide-in-from-right-4" : "slide-in-from-left-4")}
+            >
               {tab === "items" && (
                 <>
                   {locked && (
@@ -298,7 +318,7 @@ export function BillScreen({
       {/* Your share: a torn-off stub, always in reach while claiming */}
       {showShareBar && me && (
         <div className="fixed inset-x-0 bottom-0 z-30 mx-auto max-w-[460px] px-3">
-          <div className="paper-shadow">
+          <div className="paper-shadow animate-stub-in">
             <button
               type="button"
               onClick={() => setTab("summary")}
@@ -308,7 +328,10 @@ export function BillScreen({
                 <span className="caps block text-[13px] font-bold">Your share</span>
                 <span className="block text-[13px] text-subtle">{split.isFullyAllocated ? "See who to pay" : "Total so far"}</span>
               </span>
-              <span className="text-2xl font-bold tabular-nums">{formatCurrency(myTotal)}</span>
+              <span className="text-right">
+                <span key={myTotal} className="block animate-ink-in text-2xl font-bold tabular-nums">{money.share(meId!, myTotal)}</span>
+                {money.home && <span className="block text-[13px] text-subtle tabular-nums">{money.bill(myTotal)}</span>}
+              </span>
               <ChevronRight className="h-5 w-5 shrink-0" />
             </button>
           </div>
@@ -371,5 +394,6 @@ export function BillScreen({
         </DialogContent>
       </Dialog>
     </div>
+    </MoneyProvider>
   )
 }

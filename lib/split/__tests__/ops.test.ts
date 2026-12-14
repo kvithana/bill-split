@@ -307,3 +307,29 @@ describe("OpSchema (server-side validation)", () => {
     expect(OpSchema.safeParse({ type: "person.add", person: { id: "a", name: "x".repeat(61) } }).success).toBe(false)
   })
 })
+
+describe("bill.currency", () => {
+  it("sets the receipt currency and what it cost at home", () => {
+    const r = ok(bill(), { type: "bill.currency", currency: "JPY", conversion: { currency: "AUD", totalInCents: 4321 } })
+    expect(r.metadata.currency).toBe("JPY")
+    expect(r.metadata.conversion).toEqual({ currency: "AUD", totalInCents: 4321 })
+  })
+
+  it("clears both", () => {
+    const start = ok(bill(), { type: "bill.currency", currency: "JPY", conversion: { currency: "AUD", totalInCents: 4321 } })
+    const r = ok(start, { type: "bill.currency", currency: null, conversion: null })
+    expect(r.metadata.currency).toBeUndefined()
+    expect(r.metadata.conversion).toBeUndefined()
+  })
+
+  it("needs a receipt currency that differs from home", () => {
+    expect(err(bill(), { type: "bill.currency", currency: null, conversion: { currency: "AUD", totalInCents: 1 } }).code).toBe("invalid")
+    expect(err(bill(), { type: "bill.currency", currency: "AUD", conversion: { currency: "AUD", totalInCents: 1 } }).code).toBe("invalid")
+  })
+
+  it("is the owner's call, and still works once finalised", () => {
+    expect(err(bill(), { type: "bill.currency", currency: "JPY", conversion: null }, guest).code).toBe("forbidden")
+    const r = ok(bill({ isSettled: true }), { type: "bill.currency", currency: "JPY", conversion: null })
+    expect(r.metadata.currency).toBe("JPY")
+  })
+})
