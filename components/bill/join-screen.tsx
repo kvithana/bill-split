@@ -7,7 +7,7 @@ import type { SplitResult } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
 import { findPersonByName } from "@/lib/split/normalize"
 import { Button } from "@/components/ui/button"
-import { Rule, signatureClass } from "./primitives"
+import { PersonTag, Rule, signatureClass } from "./primitives"
 
 /**
  * "Who are you?" for someone opening a shared link: one question on one screen. Picking a
@@ -142,7 +142,7 @@ export function JoinScreen({
                   {sorted.map((person) => (
                     <li key={person.id}>
                       <button type="button" onClick={() => onPick(person)} className="flex min-h-[56px] w-full items-center gap-3 py-2 text-left active:bg-ink/[0.04]">
-                        <span className="min-w-0 truncate text-[15px] uppercase">{person.name}</span>
+                        <PersonTag people={receipt.people} personId={person.id} className="h-7 px-2 text-[15px]" />
                         <span className="leader" aria-hidden />
                         <span className="text-[15px] tabular-nums">{formatCurrency(totalFor(person.id))}</span>
                         <ArrowRight className="h-4 w-4 shrink-0 text-subtle" />

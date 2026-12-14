@@ -15,7 +15,7 @@ import { generateId } from "@/lib/id"
 import { shareUrl } from "@/lib/client/api"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { Barcode, fieldClass, Hand, Line, PenTick, Rule, Stamp } from "./primitives"
+import { Barcode, fieldClass, Hand, Line, PenTick, PersonTag, Rule, Stamp } from "./primitives"
 import { ItemList } from "./item-list"
 import { SummaryPanel } from "./summary-panel"
 import { SplitEditor } from "./split-editor"
@@ -181,16 +181,13 @@ export function BillScreen({
 
             {/* People: just names */}
             <section className="px-5 pb-4" aria-label="People">
-              <div className="flex flex-wrap items-center gap-x-1" aria-label="People on this bill">
-                <span className="caps mr-2 text-[13px] text-subtle">Guests</span>
-                {receipt.people.map((person, i) => (
-                  <span key={person.id} className="inline-flex items-center">
-                    {i > 0 && <span className="mr-1 text-subtle">·</span>}
-                    <button type="button" onClick={() => setPersonId(person.id)} className="inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[15px] underline-offset-4 hover:underline">
-                      {person.name}
-                      {person.id === meId && <Hand className="text-[19px]">(you)</Hand>}
-                    </button>
-                  </span>
+              <div className="flex flex-wrap items-center gap-x-2" aria-label="People on this bill">
+                <span className="caps mr-1 text-[13px] text-subtle">Guests</span>
+                {receipt.people.map((person) => (
+                  <button key={person.id} type="button" onClick={() => setPersonId(person.id)} className="inline-flex min-h-11 items-center gap-1">
+                    <PersonTag people={receipt.people} personId={person.id} className="h-7 px-2 text-[15px]" />
+                    {person.id === meId && <Hand className="text-[19px]">(you)</Hand>}
+                  </button>
                 ))}
                 {!locked &&
                   (adding ? (
@@ -222,7 +219,7 @@ export function BillScreen({
                       </button>
                     </form>
                   ) : (
-                    <button type="button" aria-label="Add person" onClick={() => setAdding(true)} className="ml-2 inline-flex min-h-11 items-center gap-1 text-[15px] text-subtle hover:text-ink">
+                    <button type="button" aria-label="Add person" onClick={() => setAdding(true)} className="inline-flex min-h-11 items-center gap-1 text-[15px] text-subtle hover:text-ink">
                       <Plus className="h-4 w-4" /> Add
                     </button>
                   ))}

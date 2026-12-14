@@ -3,14 +3,14 @@
 import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from "react"
 import { Minus, Plus } from "lucide-react"
 import type { Person } from "@/lib/types"
-import { getColorForPerson } from "@/lib/colors"
+import { getColorForPerson, textOn } from "@/lib/colors"
 import { centsToInput, parseMoney } from "@/lib/money"
 import { cn } from "@/lib/utils"
 
 /** Each person's pen colour. */
 export function colorFor(people: Person[], personId: string): string {
   const index = people.findIndex((p) => p.id === personId)
-  return index === -1 ? "#605c54" : getColorForPerson(index)
+  return index === -1 ? "#9a958b" : getColorForPerson(index)
 }
 
 export function initials(name: string): string {
@@ -18,7 +18,7 @@ export function initials(name: string): string {
   return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? (parts.at(-1)?.[0] ?? "") : "")).toUpperCase()
 }
 
-/** A person's initials, written and circled in their own pen. */
+/** A person's initials on their colour. */
 export function PersonAvatar({
   people,
   personId,
@@ -30,22 +30,46 @@ export function PersonAvatar({
   size?: "sm" | "md" | "lg"
   className?: string
 }) {
-  const index = people.findIndex((p) => p.id === personId)
-  const person = people[index]
-  const tilt = ((index * 37) % 9) - 4
+  const person = people.find((p) => p.id === personId)
+  const color = colorFor(people, personId)
   return (
     <span
       aria-hidden
       className={cn(
-        "inline-flex shrink-0 select-none items-center justify-center rounded-full border-2 bg-page font-hand font-bold leading-none",
-        size === "sm" && "h-7 w-7 text-[17px]",
-        size === "md" && "h-9 w-9 text-[21px]",
-        size === "lg" && "h-11 w-11 text-[25px]",
+        "inline-flex shrink-0 select-none items-center justify-center rounded-full font-bold",
+        size === "sm" && "h-7 w-7 text-xs",
+        size === "md" && "h-9 w-9 text-sm",
+        size === "lg" && "h-11 w-11 text-base",
         className
       )}
-      style={{ color: colorFor(people, personId), borderColor: colorFor(people, personId), transform: `rotate(${tilt}deg)` }}
+      style={{ backgroundColor: color, color: textOn(color) }}
     >
       {initials(person?.name ?? "?")}
+    </span>
+  )
+}
+
+/** A person's name as a little coloured label: the same colour everywhere they appear. */
+export function PersonTag({
+  people,
+  personId,
+  children,
+  className,
+}: {
+  people: Person[]
+  personId: string
+  children?: ReactNode
+  className?: string
+}) {
+  const color = colorFor(people, personId)
+  const name = people.find((p) => p.id === personId)?.name ?? "Someone"
+  return (
+    <span
+      className={cn("inline-flex h-6 max-w-full items-center whitespace-nowrap rounded-sm px-1.5 text-[13px] font-semibold leading-none", className)}
+      style={{ backgroundColor: color, color: textOn(color) }}
+    >
+      <span className="truncate">{name}</span>
+      {children}
     </span>
   )
 }

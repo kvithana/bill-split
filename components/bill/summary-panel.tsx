@@ -10,7 +10,7 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import { formatCurrency } from "@/lib/money"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Hand, Line, PenTick, Pill, SectionTitle, Stamp } from "./primitives"
+import { Hand, Line, PenTick, PersonTag, Pill, SectionTitle, Stamp } from "./primitives"
 
 function StatusPill({ entry, payerName }: { entry: SettlementEntry; payerName?: string }) {
   switch (entry.status) {
@@ -99,7 +99,7 @@ export function SummaryPanel({
                     <span aria-hidden className="relative h-5 w-5 shrink-0 rounded-full border-2 border-current">
                       {selected && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" />}
                     </span>
-                    {p.name}
+                    <PersonTag people={receipt.people} personId={p.id} />
                   </button>
                 )
               })}
@@ -137,9 +137,9 @@ export function SummaryPanel({
                     className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] uppercase">
-                        {entry.name}
-                        {isMe && <Hand className="ml-1.5 normal-case">(you)</Hand>}
+                      <span className="flex items-center gap-1.5">
+                        <PersonTag people={receipt.people} personId={entry.personId} className="h-7 px-2 text-[15px]" />
+                        {isMe && <Hand>(you)</Hand>}
                       </span>
                       <span className="mt-1 block">
                         <StatusPill entry={entry} payerName={payer?.name} />

@@ -4,6 +4,7 @@ import Link from "next/link"
 import { ReceiptListLoader } from "@/components/receipt-list-loader"
 import { InstallPrompt } from "@/components/install-prompt"
 import { Rule } from "@/components/bill/primitives"
+import { MyName } from "@/components/my-name"
 
 export default function Home() {
   return (
@@ -21,6 +22,9 @@ export default function Home() {
               >
                 New bill
               </Link>
+              <div className="mt-7">
+                <MyName />
+              </div>
             </header>
             <Rule className="mx-6 mt-8" />
             <ReceiptListLoader />

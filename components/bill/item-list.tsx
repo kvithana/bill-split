@@ -4,7 +4,7 @@ import type { Person, Receipt, ReceiptAdjustment, ReceiptLineItem } from "@/lib/
 import type { Allocation, SplitResult } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
 import { cn } from "@/lib/utils"
-import { Hand, Line, PenTick, Rule, SectionTitle } from "./primitives"
+import { Hand, Line, PenTick, PersonTag, Rule } from "./primitives"
 
 const ADJUSTMENT_METHOD_LABEL: Record<string, string> = {
   proportional: "Split by spend",
@@ -13,23 +13,20 @@ const ADJUSTMENT_METHOD_LABEL: Record<string, string> = {
   exact: "Exact amounts",
 }
 
-/** Who has a share of this line. */
+/** Who has a share of this line, as coloured name tags. */
 function Claimants({ people, allocation, item }: { people: Person[]; allocation: Allocation; item?: ReceiptLineItem }) {
   const ids = Object.keys(allocation.byPerson)
   if (ids.length === 0) return null
   const showUnits = (item?.splitting?.method ?? "units") === "units"
   const units = new Map(item?.splitting?.portions.map((p) => [p.personId, p.portions]) ?? [])
-  const visible = ids.length > 3 ? ids.slice(0, 2) : ids
-  const names = visible.map((id) => {
-    const name = people.find((p) => p.id === id)?.name ?? "Someone"
-    const n = units.get(id) ?? 0
-    return showUnits && n > 1 ? `${name} ×${n}` : name
-  })
   return (
-    <span className="min-w-0 truncate">
-      {names.join(", ")}
-      {ids.length > visible.length && ` +${ids.length - visible.length} more`}
-    </span>
+    <>
+      {ids.map((id) => (
+        <PersonTag key={id} people={people} personId={id}>
+          {showUnits && (units.get(id) ?? 0) > 1 && <span className="ml-1">×{units.get(id)}</span>}
+        </PersonTag>
+      ))}
+    </>
   )
 }
 
@@ -45,12 +42,10 @@ function Status({ allocation }: { allocation: Allocation }) {
 }
 
 function Meta({ people, allocation, item }: { people: Person[]; allocation: Allocation; item?: ReceiptLineItem }) {
-  const hasClaimants = Object.keys(allocation.byPerson).length > 0
   const status = <Status allocation={allocation} />
   return (
-    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-subtle">
+    <span className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1.5 text-[13px] text-subtle">
       <Claimants people={people} allocation={allocation} item={item} />
-      {hasClaimants && (allocation.status === "partial" || allocation.overAllocated) && <span aria-hidden>·</span>}
       {status}
     </span>
   )
@@ -110,8 +105,8 @@ export function ItemRow({
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] uppercase leading-snug">
-            {item.quantity !== 1 && <span className="text-subtle">{item.quantity} × </span>}
+          <span className="block text-[15px] font-semibold uppercase leading-snug">
+            {item.quantity !== 1 && <span className="font-normal text-subtle">{item.quantity} × </span>}
             {item.name || "Untitled item"}
           </span>
           <Meta people={people} allocation={allocation} item={item} />
@@ -198,10 +193,9 @@ export function ItemList({
         </ul>
       )}
 
-      <Rule className="mx-5 mt-2" />
-
       {receipt.adjustments.length > 0 && (
         <>
+          <Rule className="mx-5 mt-2" />
           <Line className="px-5 pb-1 pt-3 text-[15px]" label={<span className="caps text-[13px] text-subtle">Subtotal</span>} value={formatCurrency(split.itemsTotalInCents)} />
           <ul aria-label="Charges and discounts">
             {receipt.adjustments.map((adj) => (

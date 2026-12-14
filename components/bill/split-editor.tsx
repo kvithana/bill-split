@@ -14,7 +14,7 @@ import {
 import type { DispatchResult } from "@/lib/client/bill-sync"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { fieldClass, MoneyInput, PenTick, Segmented, Sheet, Stepper } from "./primitives"
+import { fieldClass, MoneyInput, PenTick, PersonTag, Segmented, Sheet, Stepper } from "./primitives"
 
 type Method = "units" | "shares" | "exact" | "proportional" | "equal"
 
@@ -194,7 +194,7 @@ export function SplitEditor({
     const ticked = (draft.portions[person.id] ?? 0) > 0
     const nameEl = (
       <span className="flex min-w-0 items-baseline gap-1 text-base">
-        <span className="truncate">{person.name}</span>
+        <PersonTag people={receipt.people} personId={person.id} className="h-7 px-2 text-[15px]" />
         {isMe && <span className="shrink-0 text-subtle">(you)</span>}
       </span>
     )

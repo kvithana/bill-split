@@ -7,6 +7,7 @@ import type { Person } from "@/lib/types"
 
 const key = (receiptId: string) => `split-identity-${receiptId}`
 const NAME_HINT_KEY = "split-last-name"
+const MY_NAME_KEY = "split-my-name"
 
 function storage(): Storage | null {
   try {
@@ -39,7 +40,20 @@ export function setIdentity(receiptId: string, person: Person | null): void {
   s.setItem(NAME_HINT_KEY, person.name)
 }
 
-/** The name this device last joined a bill with — a good default for the next one. */
+/** Your saved name, or else the name this device last joined a bill with. */
 export function getNameHint(): string {
-  return storage()?.getItem(NAME_HINT_KEY) ?? ""
+  return getMyName() || (storage()?.getItem(NAME_HINT_KEY) ?? "")
+}
+
+/** The name you've saved on this device. New bills start with you on them. */
+export function getMyName(): string {
+  return storage()?.getItem(MY_NAME_KEY) ?? ""
+}
+
+export function setMyName(name: string): void {
+  const s = storage()
+  if (!s) return
+  const trimmed = name.trim().slice(0, 60)
+  if (trimmed) s.setItem(MY_NAME_KEY, trimmed)
+  else s.removeItem(MY_NAME_KEY)
 }

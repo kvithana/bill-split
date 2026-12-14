@@ -17,6 +17,15 @@ import { Receipt } from "@/lib/types"
 import { DEFAULT_ADJUSTMENT_METHOD } from "@/lib/split/normalize"
 import { getDeviceId } from "@/lib/device-id"
 import { generateId } from "@/lib/id"
+import { getMyName, setIdentity } from "@/lib/client/identity"
+import { includeMe } from "@/lib/split/include-me"
+
+/** Puts your saved name on a new bill, marks it as you, and makes you the payer. */
+function startWithMe(receipt: Receipt): Receipt {
+  const { receipt: withMe, me } = includeMe(receipt, getMyName(), generateId)
+  if (me) setIdentity(withMe.id, me)
+  return withMe
+}
 
 type ImportState = "initial" | "uploading" | "analyzing" | "done" | "error"
 
@@ -56,8 +65,8 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
           throw new Error(response?.error ?? "Failed to analyze receipt")
         }
 
-        // Success
-        putReceipt(response.receipt)
+        // Success: start the bill with you on it, as the one who paid
+        putReceipt(startWithMe(response.receipt))
         setImportState("done")
         setTimeout(() => onDone(response.receipt!.id), 1500)
       } catch (error) {
@@ -285,7 +294,7 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
             type="button"
             className="inline-flex h-11 items-center"
             onClick={() => {
-              putReceipt(DEMO_RECEIPT)
+              putReceipt(startWithMe(DEMO_RECEIPT))
               setImportState("done")
               setTimeout(() => onDone(DEMO_RECEIPT.id), 1200)
             }}
