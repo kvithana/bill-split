@@ -2,7 +2,7 @@
 
 import { motion } from "framer-motion"
 import { useEffect, useState } from "react"
-import { Share, Plus, Download, X } from "lucide-react"
+import { Share, X } from "lucide-react"
 import { useStandalone } from "../hooks/use-standalone"
 
 export function InstallPrompt() {
@@ -33,30 +33,20 @@ export function InstallPrompt() {
     return null
   }
 
-  const chip = "inline-flex h-7 items-center gap-1 border-2 border-ink/25 px-2 text-[13px] text-ink"
   return (
-    <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1 }} className="paper-shadow w-full">
-      <div className="paper torn-both relative px-5 py-6 pr-12">
-        <button onClick={handleDismiss} className="absolute right-1 top-3 flex h-11 w-11 items-center justify-center text-subtle hover:text-ink" aria-label="Dismiss">
-          <X className="h-5 w-5" />
-        </button>
-        <p className="caps flex items-center gap-2 text-[13px] font-bold">
-          <Download className="h-4 w-4" /> Install the app
-        </p>
-        <p className="mt-1 text-sm text-subtle">Keep your bills on this device and open them offline.</p>
-        <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-subtle">
-          {isIOS ? (
-            <>
-              Tap <span className={chip}><Share className="h-4 w-4" /></span> then
-              <span className={chip}><Plus className="h-4 w-4" /> Add to Home Screen</span>
-            </>
-          ) : (
-            <>
-              Choose <span className={chip}><Download className="h-4 w-4" /> Install</span> in your browser menu
-            </>
-          )}
-        </p>
-      </div>
-    </motion.div>
+    <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1 }} className="flex items-center justify-center gap-1 text-[13px] text-counter-ink">
+      <span>
+        {isIOS ? (
+          <>
+            Install: tap <Share className="inline h-3.5 w-3.5 align-[-2px]" /> then “Add to Home Screen”
+          </>
+        ) : (
+          "Install the app from your browser menu"
+        )}
+      </span>
+      <button onClick={handleDismiss} className="flex h-11 w-11 items-center justify-center" aria-label="Dismiss">
+        <X className="h-4 w-4" />
+      </button>
+    </motion.p>
   )
 }

@@ -7,7 +7,7 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import type { SplitResult } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
 import { Button } from "@/components/ui/button"
-import { PersonAvatar, Sheet, signatureClass } from "./primitives"
+import { Sheet, signatureClass } from "./primitives"
 
 /** Tap a person: rename them, make them "you", or (owner) remove them. */
 export function PersonDialog({
@@ -46,11 +46,7 @@ export function PersonDialog({
 
   return (
     <Sheet
-      title={
-        <span className="flex items-center gap-3">
-          <PersonAvatar people={receipt.people} personId={person.id} size="lg" /> {person.name}
-        </span>
-      }
+      title={person.name}
       subtitle={claims === 0 ? "Hasn't claimed anything yet" : `${formatCurrency(total)} across ${claims} ${claims === 1 ? "line" : "lines"}`}
     >
       <form

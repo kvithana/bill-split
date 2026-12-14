@@ -15,7 +15,7 @@ import { generateId } from "@/lib/id"
 import { shareUrl } from "@/lib/client/api"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { Barcode, fieldClass, Hand, Line, PenTick, PersonAvatar, Rule, Stamp } from "./primitives"
+import { Barcode, fieldClass, Hand, Line, PenTick, Rule, Stamp } from "./primitives"
 import { ItemList } from "./item-list"
 import { SummaryPanel } from "./summary-panel"
 import { SplitEditor } from "./split-editor"
@@ -80,7 +80,6 @@ export function BillScreen({
   const myTotal = meId ? (split.people.find((p) => p.personId === meId)?.totalInCents ?? 0) : 0
   const selectedPerson = receipt.people.find((p) => p.id === personId)
   const editingExists = editing && (receipt.lineItems.some((i) => i.id === editing) || receipt.adjustments.some((a) => a.id === editing))
-  const claimedRatio = split.totalInCents === 0 ? 1 : Math.min(1, Math.max(0, split.allocatedInCents / split.totalInCents))
 
   const run = (...ops: Op[]): DispatchResult => {
     const result = dispatch(...ops)
@@ -163,11 +162,11 @@ export function BillScreen({
             <Rule className="mx-5" />
 
             {/* Key figures */}
-            <section className="px-5 py-4" aria-label="Bill overview">
-              <Line label={<span className="caps text-[13px] font-semibold">Bill total</span>} value={<span className="text-lg font-bold">{formatCurrency(split.totalInCents)}</span>} />
+            <section className="px-5 pb-2 pt-4" aria-label="Bill overview">
+              <Line label={<span className="caps text-[13px] text-subtle">Bill total</span>} value={<span className="text-lg font-bold">{formatCurrency(split.totalInCents)}</span>} />
               <Line
                 className="mt-1"
-                label={<span className="caps text-[13px] font-semibold">Left to claim</span>}
+                label={<span className="caps text-[13px] text-subtle">Left to claim</span>}
                 value={
                   split.isFullyAllocated ? (
                     <span className="inline-flex items-center gap-1 text-lg font-bold">
@@ -178,55 +177,25 @@ export function BillScreen({
                   )
                 }
               />
-              <div className="mt-3 flex items-center gap-3">
-                <div
-                  className="h-3.5 flex-1 border-2 border-ink p-[2px]"
-                  role="progressbar"
-                  aria-label="Claimed so far"
-                  aria-valuenow={Math.round(claimedRatio * 100)}
-                  aria-valuemin={0}
-                  aria-valuemax={100}
-                >
-                  <div
-                    className="h-full transition-[width] duration-300"
-                    style={{
-                      width: `${claimedRatio * 100}%`,
-                      backgroundImage: "repeating-linear-gradient(90deg, rgb(var(--ink)) 0 5px, transparent 5px 7px)",
-                    }}
-                  />
-                </div>
-                <span className="w-12 text-right text-[13px] font-semibold tabular-nums">{Math.round(claimedRatio * 100)}%</span>
-              </div>
             </section>
 
-            <Rule className="mx-5" />
-
-            {/* People */}
-            <section className="px-5 py-4" aria-label="People">
-              <p className="text-[13px] text-subtle">
-                <span className="caps mr-2 font-semibold text-ink">Guests</span>
-                {receipt.people.length === 0 ? "Add the people who were there." : me ? null : "Which one are you? Tap your name to claim with one tap."}
-              </p>
-              <div className="mt-3 flex flex-wrap gap-2" aria-label="People on this bill">
-                {receipt.people.map((person) => (
-                  <button
-                    key={person.id}
-                    type="button"
-                    onClick={() => setPersonId(person.id)}
-                    className={cn(
-                      "flex h-11 max-w-full items-center gap-2 border-2 pl-1 pr-3 text-[15px] transition-colors",
-                      person.id === meId ? "border-ink bg-ink/[0.04]" : "border-ink/15 hover:border-ink/40"
-                    )}
-                  >
-                    <PersonAvatar people={receipt.people} personId={person.id} size="sm" className="h-8 w-8" />
-                    <span className="truncate">{person.name}</span>
-                    {person.id === meId && <Hand className="text-[19px]">(you)</Hand>}
-                  </button>
+            {/* People: just names */}
+            <section className="px-5 pb-4" aria-label="People">
+              <div className="flex flex-wrap items-center gap-x-1" aria-label="People on this bill">
+                <span className="caps mr-2 text-[13px] text-subtle">Guests</span>
+                {receipt.people.map((person, i) => (
+                  <span key={person.id} className="inline-flex items-center">
+                    {i > 0 && <span className="mr-1 text-subtle">·</span>}
+                    <button type="button" onClick={() => setPersonId(person.id)} className="inline-flex min-h-11 items-center gap-1.5 px-0.5 text-[15px] underline-offset-4 hover:underline">
+                      {person.name}
+                      {person.id === meId && <Hand className="text-[19px]">(you)</Hand>}
+                    </button>
+                  </span>
                 ))}
                 {!locked &&
                   (adding ? (
                     <form
-                      className="flex items-center gap-2"
+                      className="flex w-full items-center gap-2 pt-1"
                       onSubmit={(e) => {
                         e.preventDefault()
                         if (!newName.trim()) return setAdding(false)
@@ -246,33 +215,33 @@ export function BillScreen({
                         onChange={(e) => (setNewName(e.target.value), setAddError(null))}
                         onBlur={() => !newName.trim() && setAdding(false)}
                         placeholder="Name"
-                        className={cn(fieldClass, "w-40", addError && "border-danger")}
+                        className={cn(fieldClass, addError && "border-danger")}
                       />
-                      <button type="submit" className="h-11 bg-ink px-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-page">
+                      <button type="submit" className="h-11 shrink-0 bg-ink px-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-page">
                         Add
                       </button>
                     </form>
                   ) : (
-                    <button
-                      type="button"
-                      onClick={() => setAdding(true)}
-                      className="flex h-11 items-center gap-1.5 border-2 border-dashed border-ink/30 px-3 text-[13px] font-semibold uppercase tracking-[0.06em] transition-colors hover:border-ink/60"
-                    >
-                      <Plus className="h-4 w-4" /> Add person
+                    <button type="button" aria-label="Add person" onClick={() => setAdding(true)} className="ml-2 inline-flex min-h-11 items-center gap-1 text-[15px] text-subtle hover:text-ink">
+                      <Plus className="h-4 w-4" /> Add
                     </button>
                   ))}
               </div>
+              {receipt.people.length === 0 ? (
+                <p className="text-[13px] text-subtle">Add the people who were there.</p>
+              ) : (
+                !me && <p className="text-[13px] text-subtle">Which one are you? Tap your name to claim with one tap.</p>
+              )}
               {addError && (
-                <p role="alert" className="mt-2 text-sm text-danger-text">
+                <p role="alert" className="mt-1 text-sm text-danger-text">
                   {addError}
                 </p>
               )}
             </section>
 
             {/* Tabs, stuck to the top while scrolling */}
-            <nav className="paper sticky top-0 z-20 after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-4 after:bg-gradient-to-b after:from-page after:to-transparent">
-              <Rule className="mx-5" />
-              <div role="tablist" aria-label="Bill sections" className="flex gap-1 px-4 py-2">
+            <nav className="paper sticky top-0 z-20">
+              <div role="tablist" aria-label="Bill sections" className="flex gap-6 border-b-2 border-ink px-5">
                 {tabs.map(([value, label]) => (
                   <button
                     key={value}
@@ -281,15 +250,14 @@ export function BillScreen({
                     aria-selected={tab === value}
                     onClick={() => setTab(value)}
                     className={cn(
-                      "h-10 flex-1 text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors",
-                      tab === value ? "bg-ink text-page" : "text-subtle hover:text-ink"
+                      "-mb-[2px] h-11 border-b-[3px] text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors",
+                      tab === value ? "border-ink text-ink" : "border-transparent text-subtle hover:text-ink"
                     )}
                   >
                     {label}
                   </button>
                 ))}
               </div>
-              <Rule className="mx-5" />
             </nav>
 
             <main role="tabpanel">
@@ -339,7 +307,6 @@ export function BillScreen({
               onClick={() => setTab("summary")}
               className="paper torn-top flex min-h-[84px] w-full items-center gap-3 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 text-left"
             >
-              <PersonAvatar people={receipt.people} personId={me.id} />
               <span className="min-w-0 flex-1">
                 <span className="caps block text-[13px] font-bold">Your share</span>
                 <span className="block truncate text-[13px] text-subtle">

@@ -137,16 +137,10 @@
     background-repeat: no-repeat;
   }
 
-  /* NAME ............ 12.00 */
+  /* NAME            12.00  (space, not dots: less texture) */
   .leader {
-    flex: 1 1 1.5rem;
-    min-width: 1.5rem;
-    align-self: flex-end;
-    margin: 0 0.4rem 0.4rem;
-    height: 2px;
-    background-image: radial-gradient(circle, rgb(var(--ink) / 0.4) 1px, transparent 1.4px);
-    background-size: 6px 2px;
-    background-repeat: repeat-x;
+    flex: 1 1 1rem;
+    min-width: 1rem;
   }
 
   /* A highlighter stroke over the things you had. */

@@ -14,7 +14,7 @@ import {
 import type { DispatchResult } from "@/lib/client/bill-sync"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { fieldClass, MoneyInput, PenTick, PersonAvatar, Segmented, Sheet, Stepper } from "./primitives"
+import { fieldClass, MoneyInput, PenTick, Segmented, Sheet, Stepper } from "./primitives"
 
 type Method = "units" | "shares" | "exact" | "proportional" | "equal"
 
@@ -194,8 +194,8 @@ export function SplitEditor({
     const ticked = (draft.portions[person.id] ?? 0) > 0
     const nameEl = (
       <span className="flex min-w-0 items-baseline gap-1 text-base">
-        <span className={cn("truncate", isMe && "highlighter")}>{person.name}</span>
-        {isMe && <span className="sr-only"> (you)</span>}
+        <span className="truncate">{person.name}</span>
+        {isMe && <span className="shrink-0 text-subtle">(you)</span>}
       </span>
     )
     return (
@@ -211,12 +211,10 @@ export function SplitEditor({
             <span className={cn("relative flex h-[22px] w-[22px] shrink-0 items-center justify-center border-2 border-ink transition-colors")}>
               {ticked && <PenTick className="absolute -left-1 -top-2.5 h-8 w-8 text-brand-text" />}
             </span>
-            <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
             {nameEl}
           </button>
         ) : (
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
             {nameEl}
           </div>
         )}

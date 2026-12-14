@@ -2,12 +2,11 @@
 
 import { useMemo, useState } from "react"
 import { motion, useDragControls, useMotionValue, type PanInfo } from "framer-motion"
-import { ChevronRight, Trash2 } from "lucide-react"
+import { Trash2 } from "lucide-react"
 import { differenceInDays, format, formatDistanceToNow } from "date-fns"
 import type { Receipt } from "@/lib/types"
 import { computeSplit } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
-import { Hand, PersonAvatar } from "@/components/bill/primitives"
 
 interface SummaryProps {
   receipt: Receipt
@@ -42,8 +41,8 @@ export default function Summary({ receipt, onDelete, onClick, isOwner = true }: 
   }
 
   return (
-    <motion.li layout initial={false} exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }} className="relative">
-      <div className="absolute inset-x-1.5 inset-y-3 flex items-center justify-end bg-danger pr-2">
+    <motion.li layout initial={false} exit={{ opacity: 0, height: 0, transition: { duration: 0.2 } }} className="relative overflow-hidden">
+      <div className={`absolute inset-0 flex items-center justify-end bg-danger pr-3 transition-opacity focus-within:opacity-100 ${dragged ? "opacity-100" : "opacity-0"}`}>
         <button type="button" onClick={onDelete} className="flex h-11 items-center gap-2 px-3 text-[13px] font-semibold uppercase tracking-[0.08em] text-page">
           <Trash2 className="h-5 w-5" /> Remove
           <span className="sr-only"> {metadata.businessName || billName} from this device</span>
@@ -59,30 +58,21 @@ export default function Summary({ receipt, onDelete, onClick, isOwner = true }: 
         dragElastic={0.15}
         onDragStart={() => setDragged(true)}
         onDragEnd={handleDragEnd}
-        className="paper-shadow relative"
+        className="paper relative"
       >
-        <button
-          type="button"
-          onClick={() => !dragged && onClick()}
-          className="paper torn-both flex min-h-[96px] w-full items-center gap-3 px-5 py-5 text-left"
-        >
+        <button type="button" onClick={() => !dragged && onClick()} className="flex min-h-[64px] w-full items-start gap-3 px-6 py-3 text-left">
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-[17px] font-bold uppercase leading-snug tracking-[0.03em]">{metadata.businessName || billName || "Bill"}</span>
-            {billName && metadata.businessName && <span className="block truncate text-sm">{billName}</span>}
-            <span className="mt-1 block truncate text-[13px] uppercase text-subtle">{details.join(" · ")}</span>
+            <span className="block truncate text-[15px] uppercase">{metadata.businessName || billName || "Bill"}</span>
+            <span className="block truncate text-[13px] text-subtle">
+              {[billName && metadata.businessName ? billName : null, ...details].filter(Boolean).join(" · ")}
+            </span>
+          </span>
+          <span className="shrink-0 text-right">
+            <span className="block text-[15px] tabular-nums">{formatCurrency(split.totalInCents)}</span>
             {!split.isFullyAllocated && people.length > 0 && (
-              <Hand className="mt-1 block text-[20px]">{formatCurrency(split.unallocated.totalInCents)} unclaimed</Hand>
+              <span className="block text-[13px] text-subtle tabular-nums">{formatCurrency(split.unallocated.totalInCents)} open</span>
             )}
           </span>
-          {people.length > 0 && (
-            <span className="hidden -space-x-1.5 min-[400px]:flex" aria-hidden>
-              {people.slice(0, 3).map((p) => (
-                <PersonAvatar key={p.id} people={people} personId={p.id} size="sm" />
-              ))}
-            </span>
-          )}
-          <span className="text-lg font-bold tabular-nums">{formatCurrency(split.totalInCents)}</span>
-          <ChevronRight className="h-5 w-5 shrink-0 text-subtle" />
         </button>
       </motion.div>
     </motion.li>

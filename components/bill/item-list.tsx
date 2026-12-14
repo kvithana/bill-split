@@ -1,11 +1,10 @@
 "use client"
 
-import { Check, SlidersHorizontal } from "lucide-react"
 import type { Person, Receipt, ReceiptAdjustment, ReceiptLineItem } from "@/lib/types"
 import type { Allocation, SplitResult } from "@/lib/split/engine"
 import { formatCurrency } from "@/lib/money"
 import { cn } from "@/lib/utils"
-import { colorFor, Hand, Line, PenTick, Rule, SectionTitle } from "./primitives"
+import { Hand, Line, PenTick, Rule, SectionTitle } from "./primitives"
 
 const ADJUSTMENT_METHOD_LABEL: Record<string, string> = {
   proportional: "Split by spend",
@@ -14,25 +13,22 @@ const ADJUSTMENT_METHOD_LABEL: Record<string, string> = {
   exact: "Exact amounts",
 }
 
-/** Who has a share of this line, each written in their own pen. */
+/** Who has a share of this line. */
 function Claimants({ people, allocation, item }: { people: Person[]; allocation: Allocation; item?: ReceiptLineItem }) {
   const ids = Object.keys(allocation.byPerson)
   if (ids.length === 0) return null
   const showUnits = (item?.splitting?.method ?? "units") === "units"
   const units = new Map(item?.splitting?.portions.map((p) => [p.personId, p.portions]) ?? [])
   const visible = ids.length > 3 ? ids.slice(0, 2) : ids
+  const names = visible.map((id) => {
+    const name = people.find((p) => p.id === id)?.name ?? "Someone"
+    const n = units.get(id) ?? 0
+    return showUnits && n > 1 ? `${name} ×${n}` : name
+  })
   return (
     <span className="min-w-0 truncate">
-      {visible.map((id, i) => (
-        <span key={id}>
-          {i > 0 && <span className="text-subtle">, </span>}
-          <Hand color={colorFor(people, id)} className="text-[20px]">
-            {people.find((p) => p.id === id)?.name ?? "Someone"}
-            {showUnits && (units.get(id) ?? 0) > 1 && ` ×${units.get(id)}`}
-          </Hand>
-        </span>
-      ))}
-      {ids.length > visible.length && <span className="text-[13px] text-subtle"> +{ids.length - visible.length} more</span>}
+      {names.join(", ")}
+      {ids.length > visible.length && ` +${ids.length - visible.length} more`}
     </span>
   )
 }
@@ -43,16 +39,16 @@ function Status({ allocation }: { allocation: Allocation }) {
   if (allocation.status !== "partial") return null
   if (allocation.units) {
     const left = Math.max(0, allocation.units.quantity - allocation.units.claimed)
-    return <span className="shrink-0 font-semibold text-ink">{left} of {allocation.units.quantity} left</span>
+    return <span className="shrink-0">{left} of {allocation.units.quantity} left</span>
   }
-  return <span className="shrink-0 font-semibold text-ink">{formatCurrency(allocation.unallocatedInCents)} left</span>
+  return <span className="shrink-0">{formatCurrency(allocation.unallocatedInCents)} left</span>
 }
 
 function Meta({ people, allocation, item }: { people: Person[]; allocation: Allocation; item?: ReceiptLineItem }) {
   const hasClaimants = Object.keys(allocation.byPerson).length > 0
   const status = <Status allocation={allocation} />
   return (
-    <span className="mt-1 flex min-h-[22px] min-w-0 items-center gap-1.5 text-[13px] text-subtle">
+    <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-[13px] text-subtle">
       <Claimants people={people} allocation={allocation} item={item} />
       {hasClaimants && (allocation.status === "partial" || allocation.overAllocated) && <span aria-hidden>·</span>}
       {status}
@@ -63,10 +59,10 @@ function Meta({ people, allocation, item }: { people: Person[]; allocation: Allo
 function Amounts({ total, mine }: { total: number; mine: number }) {
   return (
     <span className="shrink-0 text-right">
-      <span className="block text-[15px] font-medium tabular-nums">{formatCurrency(total)}</span>
+      <span className="block text-[15px] tabular-nums">{formatCurrency(total)}</span>
       {mine !== 0 && (
-        <Hand className="mt-1 block text-[20px]">
-          You {formatCurrency(mine)}
+        <Hand className="mt-1 block text-[19px]">
+          you {formatCurrency(mine)}
         </Hand>
       )}
     </span>
@@ -106,31 +102,28 @@ export function ItemRow({
         onClick={mainAction}
         aria-label={mainLabel}
         aria-pressed={canQuickClaim ? mine > 0 : undefined}
-        className="flex min-h-[64px] min-w-0 flex-1 items-start gap-3 py-3 pl-5 pr-1 text-left transition-colors active:bg-ink/[0.04]"
+        className="flex min-h-[60px] min-w-0 flex-1 items-start gap-3 py-3 pl-5 pr-2 text-left"
       >
         {canQuickClaim && (
-          <span aria-hidden className="relative mt-0.5 h-[22px] w-[22px] shrink-0 border-2 border-ink">
-            {mine > 0 && <PenTick className="absolute -left-1 -top-2.5 h-8 w-8 text-brand-text" />}
+          <span aria-hidden className="relative mt-0.5 h-5 w-5 shrink-0 border-2 border-ink">
+            {mine > 0 && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" />}
           </span>
         )}
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] font-medium uppercase leading-snug tracking-[0.02em]">
-            {item.quantity !== 1 && <span className="font-normal text-subtle">{item.quantity} × </span>}
-            <span className={cn(isMine && "highlighter")}>{item.name || "Untitled item"}</span>
+          <span className="block text-[15px] uppercase leading-snug">
+            {item.quantity !== 1 && <span className="text-subtle">{item.quantity} × </span>}
+            {item.name || "Untitled item"}
           </span>
           <Meta people={people} allocation={allocation} item={item} />
         </span>
-        <Amounts total={item.totalPriceInCents} mine={myAmount} />
       </button>
       <button
         type="button"
         onClick={() => onOpen(item.id)}
         aria-label={`Split options for ${item.name}`}
-        className="flex w-12 shrink-0 items-start justify-center pr-2 pt-3 text-subtle transition-colors hover:text-ink"
+        className="flex min-w-[5.5rem] shrink-0 items-start justify-end py-3 pr-5 text-right"
       >
-        <span className="flex h-[22px] items-center">
-          <SlidersHorizontal className="h-[18px] w-[18px]" />
-        </span>
+        <Amounts total={item.totalPriceInCents} mine={myAmount} />
       </button>
     </li>
   )
@@ -154,15 +147,14 @@ export function AdjustmentRow({
         type="button"
         onClick={() => onOpen(adjustment.id)}
         aria-label={`Split options for ${adjustment.name}`}
-        className="flex min-h-[56px] w-full min-w-0 items-start gap-3 py-2.5 pl-5 text-left active:bg-ink/[0.04]"
+        className="flex min-h-[56px] w-full min-w-0 items-start gap-3 py-2.5 pl-5 text-left"
       >
         <span className="min-w-0 flex-1">
-          <span className="block text-[15px] uppercase leading-snug tracking-[0.02em]">{adjustment.name || "Untitled charge"}</span>
+          <span className="block text-[15px] uppercase leading-snug">{adjustment.name || "Untitled charge"}</span>
           <span className="mt-0.5 block truncate text-[13px] text-subtle">{ADJUSTMENT_METHOD_LABEL[adjustment.splitting.method]}</span>
         </span>
-        <Amounts total={adjustment.amountInCents} mine={myAmount} />
-        <span className="flex w-12 shrink-0 items-start justify-center pr-2 pt-0.5 text-subtle">
-          <SlidersHorizontal className="h-[18px] w-[18px]" />
+        <span className="pr-5">
+          <Amounts total={adjustment.amountInCents} mine={myAmount} />
         </span>
       </button>
     </li>
@@ -189,12 +181,10 @@ export function ItemList({
 
   return (
     <section aria-label="Bill">
-      <div className="px-5 pb-1 pt-4">
-        <SectionTitle aside={toClaim === 0 ? "All claimed" : `${toClaim} to claim`}>Items</SectionTitle>
+      <div className="px-5 pt-4">
+        <p className="text-[13px] text-subtle">{toClaim === 0 ? "All claimed" : `${toClaim} to claim`}</p>
         {nothingMine && !locked && (
-          <p className="mt-2">
-            <Hand className="text-[21px]">Tick everything you had. Shared it? Use the sliders →</Hand>
-          </p>
+          <p className="mt-1 text-[13px] text-subtle">Tick what you had. Shared something? Tap its price.</p>
         )}
       </div>
 
@@ -212,7 +202,7 @@ export function ItemList({
 
       {receipt.adjustments.length > 0 && (
         <>
-          <Line className="px-5 pb-1 pt-3 text-[15px]" label={<span className="caps text-[13px] font-semibold">Subtotal</span>} value={formatCurrency(split.itemsTotalInCents)} />
+          <Line className="px-5 pb-1 pt-3 text-[15px]" label={<span className="caps text-[13px] text-subtle">Subtotal</span>} value={formatCurrency(split.itemsTotalInCents)} />
           <ul aria-label="Charges and discounts">
             {receipt.adjustments.map((adj) => (
               <AdjustmentRow key={adj.id} adjustment={adj} allocation={byId.get(adj.id)!} meId={meId} onOpen={onOpen} />

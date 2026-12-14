@@ -7,7 +7,7 @@ import type { Role } from "@/lib/split/ops"
 import { shareUrl } from "@/lib/client/api"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { PersonAvatar, Sheet } from "./primitives"
+import { Sheet } from "./primitives"
 
 async function copyText(text: string): Promise<boolean> {
   try {
@@ -146,7 +146,6 @@ export function ShareSheet({
               const personal = shareUrl(receipt.shareKey!, { as: person.id })
               return (
                 <li key={person.id} className="flex min-h-[56px] items-center gap-3 py-1.5">
-                  <PersonAvatar people={receipt.people} personId={person.id} size="sm" />
                   <span className="min-w-0 flex-1 truncate text-base">{person.name}</span>
                   <Button
                     size="sm"

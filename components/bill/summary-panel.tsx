@@ -10,7 +10,7 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import { formatCurrency } from "@/lib/money"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Hand, Line, PersonAvatar, Pill, SectionTitle, Stamp } from "./primitives"
+import { Hand, Line, PenTick, Pill, SectionTitle, Stamp } from "./primitives"
 
 function StatusPill({ entry, payerName }: { entry: SettlementEntry; payerName?: string }) {
   switch (entry.status) {
@@ -58,7 +58,7 @@ export function SummaryPanel({
   return (
     <div className="space-y-7 px-5 pb-8 pt-5">
       {split.unallocated.totalInCents !== 0 && (
-        <section className="border-2 border-dashed border-ink/40 p-4" aria-label="Still to claim">
+        <section aria-label="Still to claim">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="caps text-[13px] font-bold">Still to claim</h2>
             <span className="text-lg font-bold tabular-nums">{formatCurrency(split.unallocated.totalInCents)}</span>
@@ -84,7 +84,7 @@ export function SummaryPanel({
         <SectionTitle>Who paid the bill?</SectionTitle>
         {isOwner ? (
           <>
-            <div className="mt-3 flex flex-wrap gap-2" role="radiogroup" aria-label="Who paid the bill">
+            <div className="mt-1 flex flex-wrap gap-x-5" role="radiogroup" aria-label="Who paid the bill">
               {receipt.people.map((p) => {
                 const selected = settlement.payerId === p.id
                 return (
@@ -94,12 +94,11 @@ export function SummaryPanel({
                     role="radio"
                     aria-checked={selected}
                     onClick={() => dispatch({ type: "bill.setPayer", personId: selected ? null : p.id })}
-                    className={cn(
-                      "flex h-11 items-center gap-2 border-2 pl-1 pr-3 text-[15px] transition-colors",
-                      selected ? "border-ink bg-ink text-page" : "border-ink/15 hover:border-ink/40"
-                    )}
+                    className={cn("relative inline-flex min-h-11 items-center gap-2 px-0.5 text-[15px]", selected ? "font-semibold" : "text-subtle hover:text-ink")}
                   >
-                    <PersonAvatar people={receipt.people} personId={p.id} size="sm" className="h-8 w-8" />
+                    <span aria-hidden className="relative h-5 w-5 shrink-0 rounded-full border-2 border-current">
+                      {selected && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" />}
+                    </span>
                     {p.name}
                   </button>
                 )
@@ -129,17 +128,16 @@ export function SummaryPanel({
               const canMark = entry.status !== "payer" && (entry.shareInCents !== 0 || entry.paidInCents !== 0) && (Boolean(payer) || entry.paidInCents !== 0)
               const isPaid = entry.status === "paid" || entry.status === "partly-paid" || entry.status === "overpaid"
               return (
-                <li key={entry.personId} className={cn(index > 0 && "border-t-2 border-dotted border-ink/20")}>
+                <li key={entry.personId}>
                   <button
                     type="button"
                     onClick={() => setExpanded(isOpen ? null : entry.personId)}
                     aria-expanded={isOpen}
                     aria-label={`${entry.name}'s breakdown`}
-                    className="flex min-h-[68px] w-full items-center gap-3 py-2.5 text-left"
+                    className="flex min-h-[60px] w-full items-center gap-3 py-2 text-left"
                   >
-                    <PersonAvatar people={receipt.people} personId={entry.personId} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-semibold uppercase tracking-[0.02em]">
+                      <span className="block truncate text-[15px] uppercase">
                         {entry.name}
                         {isMe && <Hand className="ml-1.5 normal-case">(you)</Hand>}
                       </span>
@@ -147,14 +145,14 @@ export function SummaryPanel({
                         <StatusPill entry={entry} payerName={payer?.name} />
                       </span>
                     </span>
-                    <span className={cn("text-xl font-bold tabular-nums", entry.status === "paid" && "text-subtle line-through decoration-2")}>
+                    <span className={cn("text-lg font-semibold tabular-nums", entry.status === "paid" && "text-subtle line-through decoration-2")}>
                       {formatCurrency(entry.shareInCents)}
                     </span>
                     <ChevronDown className={cn("h-5 w-5 shrink-0 text-subtle transition-transform", isOpen && "rotate-180")} />
                   </button>
 
                   {isOpen && (
-                    <div className="mb-4 ml-12 space-y-1 text-[15px]">
+                    <div className="mb-4 space-y-1 border-l-2 border-ink/15 pl-4 text-[15px]">
                       {person.lines.length === 0 && <p className="text-sm text-subtle">Nothing claimed yet.</p>}
                       {person.lines.map((line) => (
                         <div key={line.id}>

@@ -183,7 +183,7 @@ describe("settling up", () => {
   it("records who paid, marks payments, and flags a share that grew after paying", async () => {
     const user = userEvent.setup()
     render(<Harness initial={claimedDinner()} />)
-    expect(screen.getByRole("progressbar", { name: "Claimed so far" }).getAttribute("aria-valuenow")).toBe("100")
+    expect(within(screen.getByRole("region", { name: "Bill overview" })).getByText("None")).toBeTruthy()
     await user.click(screen.getByRole("tab", { name: "Summary" }))
 
     await user.click(within(screen.getByRole("radiogroup", { name: "Who paid the bill" })).getByRole("radio", { name: /Alex/ }))
