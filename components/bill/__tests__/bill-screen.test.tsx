@@ -270,7 +270,9 @@ describe("people", () => {
     const start = applyOps(dinner(), [{ type: "item.claim", itemId: "wine", personId: sam.id, portions: 1 }], { role: "owner", now: "" })
     if (!start.ok) throw new Error()
     render(<Harness initial={start.receipt} />)
-    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ }))
+    const sam_ = within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ })
+    await user.click(sam_) // tick for Sam
+    await user.click(sam_) // then Sam's details
     const dialog = await screen.findByRole("dialog")
     await user.click(within(dialog).getByRole("button", { name: "Remove from bill" }))
     expect(within(dialog).getByText(/goes back to unclaimed/)).toBeTruthy()
@@ -282,10 +284,33 @@ describe("people", () => {
   it("'This is me' switches identity", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} me={null} />)
-    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo/ }))
+    const jo_ = within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo/ })
+    await user.click(jo_)
+    await user.click(jo_)
     await user.click(await screen.findByRole("button", { name: "This is me" }))
     expect(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo.*\(you\)/ })).toBeTruthy()
     expect(screen.getByText("Your share")).toBeTruthy()
+  })
+})
+
+describe("ticking for someone else", () => {
+  it("tap a name, then ticks go to them, until you tap yourself again", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} />)
+    const guests = within(screen.getByLabelText("People on this bill"))
+
+    await user.click(guests.getByRole("button", { name: /Sam/ }))
+    expect(screen.getByText(/Ticking for Sam/)).toBeTruthy()
+    await user.click(screen.getByRole("button", { name: "Claim Pizza" }))
+    await user.click(screen.getByRole("button", { name: "Claim Wine" }))
+    expect(latest.lineItems[0].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
+    expect(latest.lineItems[1].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
+    expect(screen.queryByRole("dialog")).toBeNull()
+
+    await user.click(guests.getByRole("button", { name: /Alex/ }))
+    expect(screen.queryByText(/Ticking for/)).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Claim Pizza" }))
+    expect(latest.lineItems[0].splitting?.portions.map((p) => p.personId).sort()).toEqual([alex.id, sam.id].sort())
   })
 })
 
