@@ -65,6 +65,7 @@ export function PersonDialog({
             id="person-name"
             value={name}
             maxLength={60}
+            autoComplete="off"
             disabled={locked}
             onChange={(e) => {
               setName(e.target.value)

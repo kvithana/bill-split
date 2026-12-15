@@ -35,7 +35,7 @@ function SyncStatus({ bill }: { bill: ReadyBill }) {
   const [icon, label] = bill.receipt.isSettled
     ? [<Lock key="i" className="h-3.5 w-3.5" />, "Finalised"]
     : !bill.isShared
-      ? [<Smartphone key="i" className="h-3.5 w-3.5" />, "Not shared yet"]
+      ? [<Smartphone key="i" className="h-3.5 w-3.5" />, "Not shared"]
       : bill.pendingCount > 0
         ? [<Loader2 key="i" className="h-3.5 w-3.5 animate-spin" />, "Saving…"]
         : bill.isLive
@@ -133,7 +133,7 @@ export function BillScreen({
     <div className={cn("min-h-dvh bg-counter", showShareBar ? "pb-[calc(96px+env(safe-area-inset-bottom))]" : "pb-10")}>
       <div className="mx-auto max-w-[460px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
         {/* On the counter, above the receipt */}
-        <div className="flex h-14 items-center justify-between gap-2">
+        <div className="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
           <Link href="/" aria-label="All bills" className="paper flex h-11 w-11 items-center justify-center shadow-sm transition-transform active:translate-y-px">
             <ArrowLeft className="h-5 w-5" />
           </Link>
@@ -142,13 +142,13 @@ export function BillScreen({
             <button
               type="button"
               onClick={() => setSharing(true)}
-              className="flex h-11 items-center gap-2 bg-ink px-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-page shadow-sm transition-transform active:translate-y-px dark:bg-page dark:text-ink"
+              className="flex h-11 items-center gap-2 justify-self-end bg-ink px-4 text-[13px] font-semibold uppercase tracking-[0.08em] text-page shadow-sm transition-transform active:translate-y-px dark:bg-page dark:text-ink"
             >
               <Share2 className="h-4 w-4" />
               {bill.isShared ? "Invite" : "Share"}
             </button>
           ) : (
-            <span className="w-11" />
+            <span />
           )}
         </div>
 
@@ -280,7 +280,15 @@ export function BillScreen({
                   onFinalise={finalise}
                 />
               )}
-              {tab === "edit" && isOwner && <EditItems receipt={receipt} dispatch={run} onDone={() => setTab("items")} />}
+              {tab === "edit" && isOwner && <EditItems
+                  receipt={receipt}
+                  dispatch={run}
+                  notify={notify}
+                  onDone={(saved) => {
+                    setTab("items")
+                    if (saved) notify("Changes saved")
+                  }}
+                />}
             </main>
 
             {/* Receipt footer */}
@@ -358,13 +366,23 @@ export function BillScreen({
               person={selectedPerson}
               role={role}
               meId={meId}
-              onRename={(name) => dispatch({ type: "person.rename", personId: selectedPerson.id, name })}
-              onRemove={() => {
-                const result = dispatch({ type: "person.remove", personId: selectedPerson.id })
-                if (result.ok && selectedPerson.id === meId) onSetMe(null)
+              onRename={(name) => {
+                const result = dispatch({ type: "person.rename", personId: selectedPerson.id, name })
+                if (result.ok) notify(`Renamed to ${name.trim()}`)
                 return result
               }}
-              onSetMe={onSetMe}
+              onRemove={() => {
+                const result = dispatch({ type: "person.remove", personId: selectedPerson.id })
+                if (result.ok) {
+                  if (selectedPerson.id === meId) onSetMe(null)
+                  notify(`Removed ${selectedPerson.name}`)
+                }
+                return result
+              }}
+              onSetMe={(person) => {
+                onSetMe(person)
+                notify(person ? `You're ${person.name} on this bill` : "You're not on this bill now")
+              }}
               onClose={() => setPersonId(null)}
             />
           )}

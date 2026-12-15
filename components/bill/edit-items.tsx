@@ -79,11 +79,14 @@ export function opsFromDraft(receipt: Receipt, draft: EditDraft): { ops: Op[]; p
 export function EditItems({
   receipt,
   dispatch,
+  notify,
   onDone,
 }: {
   receipt: Receipt
   dispatch: (...ops: Op[]) => DispatchResult
-  onDone: () => void
+  notify?: (message: string) => void
+  /** `saved` is true when something actually changed. */
+  onDone: (saved: boolean) => void
 }) {
   const money = useMoney()
   const [draft, setDraft] = useState<EditDraft>(() => draftFromReceipt(receipt))
@@ -116,9 +119,9 @@ export function EditItems({
       setShowProblems(true)
       return
     }
-    if (ops.length === 0) return onDone()
+    if (ops.length === 0) return onDone(false)
     const result = dispatch(...ops)
-    if (result.ok) onDone()
+    if (result.ok) onDone(true)
     else setError(result.error)
   }
 
@@ -126,7 +129,7 @@ export function EditItems({
     return (
       <div className="space-y-8 px-4 pb-10 pt-5">
         <p className="text-center text-base text-subtle">This bill is finalised. Reopen splits from Summary to edit items.</p>
-        <CurrencySettings receipt={receipt} dispatch={dispatch} />
+        <CurrencySettings receipt={receipt} dispatch={dispatch} notify={notify} />
       </div>
     )
   }
@@ -157,39 +160,46 @@ export function EditItems({
 
       <section aria-label="Edit items">
         <SectionTitle>Items</SectionTitle>
-        <div className="mt-3 grid grid-cols-[minmax(0,1fr)_3.5rem_6.5rem_2.75rem] gap-2 pb-1.5 text-sm text-subtle">
-          <span>Name</span>
-          <span className="text-center">Qty</span>
-          <span className="text-right">Price</span>
-          <span />
-        </div>
-        <ul className="space-y-2">
+        <ul className="mt-2">
           {draft.items.map((row, index) => (
-            <li key={row.id} className={cn("grid grid-cols-[minmax(0,1fr)_3.5rem_6.5rem_2.75rem] items-center gap-2", showProblems && problemIds.has(row.id) && "rounded-lg ring-2 ring-danger/40 ring-offset-2 ring-offset-page")}>
+            <li
+              key={row.id}
+              className={cn(
+                "border-b border-dashed border-ink/25 py-3",
+                showProblems && problemIds.has(row.id) && "-mx-2 border-transparent bg-danger/10 px-2"
+              )}
+            >
               <input
                 aria-label={`Item ${index + 1} name`}
                 value={row.name}
                 maxLength={120}
                 placeholder="Item name"
+                autoComplete="off"
                 onChange={(e) => updateItem(row.id, { name: e.target.value })}
                 className={fieldClass}
               />
-              <input
-                aria-label={`Item ${index + 1} quantity`}
-                inputMode="decimal"
-                value={row.quantity}
-                onChange={(e) => updateItem(row.id, { quantity: e.target.value })}
-                className={cn(fieldClass, "px-1 text-center tabular-nums", parseQuantity(row.quantity) === null && "border-danger")}
-              />
-              <MoneyInput label={`Item ${index + 1} price`} cents={row.cents} onChange={(cents) => updateItem(row.id, { cents })} />
-              <button
-                type="button"
-                aria-label={`Remove ${row.name || `item ${index + 1}`}`}
-                onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((i) => i.id !== row.id) }))}
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-danger/10 hover:text-danger-text"
-              >
-                <Trash2 className="h-[18px] w-[18px]" />
-              </button>
+              <div className="mt-2 flex items-center gap-2">
+                <label className="flex items-center gap-2 text-[13px] text-subtle">
+                  Qty
+                  <input
+                    aria-label={`Item ${index + 1} quantity`}
+                    inputMode="decimal"
+                    value={row.quantity}
+                    onChange={(e) => updateItem(row.id, { quantity: e.target.value })}
+                    className={cn(fieldClass, "w-14 px-1 text-center tabular-nums", parseQuantity(row.quantity) === null && "border-danger")}
+                  />
+                </label>
+                <span className="flex-1" />
+                <MoneyInput className="w-36" label={`Item ${index + 1} price`} cents={row.cents} onChange={(cents) => updateItem(row.id, { cents })} />
+                <button
+                  type="button"
+                  aria-label={`Remove ${row.name || `item ${index + 1}`}`}
+                  onClick={() => setDraft((d) => ({ ...d, items: d.items.filter((i) => i.id !== row.id) }))}
+                  className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-subtle transition-colors hover:text-danger-text active:scale-90"
+                >
+                  <Trash2 className="h-[18px] w-[18px]" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -206,26 +216,35 @@ export function EditItems({
       <section aria-label="Edit charges and discounts">
         <SectionTitle>Tax, tips, fees and discounts</SectionTitle>
         <p className="mt-1 text-[15px] text-subtle">Use a negative amount for a discount.</p>
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-2">
           {draft.adjustments.map((row, index) => (
-            <li key={row.id} className={cn("grid grid-cols-[minmax(0,1fr)_6.5rem_2.75rem] items-center gap-2", showProblems && problemIds.has(row.id) && "rounded-lg ring-2 ring-danger/40 ring-offset-2 ring-offset-page")}>
+            <li
+              key={row.id}
+              className={cn(
+                "border-b border-dashed border-ink/25 py-3",
+                showProblems && problemIds.has(row.id) && "-mx-2 border-transparent bg-danger/10 px-2"
+              )}
+            >
               <input
                 aria-label={`Charge ${index + 1} name`}
                 value={row.name}
                 maxLength={120}
                 placeholder="e.g. Tip"
+                autoComplete="off"
                 onChange={(e) => updateAdjustment(row.id, { name: e.target.value })}
                 className={fieldClass}
               />
-              <MoneyInput label={`Charge ${index + 1} amount`} cents={row.cents} onChange={(cents) => updateAdjustment(row.id, { cents })} />
-              <button
-                type="button"
-                aria-label={`Remove ${row.name || `charge ${index + 1}`}`}
-                onClick={() => setDraft((d) => ({ ...d, adjustments: d.adjustments.filter((a) => a.id !== row.id) }))}
-                className="flex h-11 w-11 items-center justify-center rounded-lg text-subtle transition-colors hover:bg-danger/10 hover:text-danger-text"
-              >
-                <Trash2 className="h-[18px] w-[18px]" />
-              </button>
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <MoneyInput className="w-36" label={`Charge ${index + 1} amount`} cents={row.cents} onChange={(cents) => updateAdjustment(row.id, { cents })} />
+                <button
+                  type="button"
+                  aria-label={`Remove ${row.name || `charge ${index + 1}`}`}
+                  onClick={() => setDraft((d) => ({ ...d, adjustments: d.adjustments.filter((a) => a.id !== row.id) }))}
+                  className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center text-subtle transition-colors hover:text-danger-text active:scale-90"
+                >
+                  <Trash2 className="h-[18px] w-[18px]" />
+                </button>
+              </div>
             </li>
           ))}
         </ul>
@@ -269,7 +288,7 @@ export function EditItems({
       </section>
 
       <div className="flex gap-2">
-        <Button variant="ghost" className="flex-1" onClick={() => (setDraft(draftFromReceipt(receipt)), setShowProblems(false), onDone())}>
+        <Button variant="ghost" className="flex-1" onClick={() => (setDraft(draftFromReceipt(receipt)), setShowProblems(false), onDone(false))}>
           Cancel
         </Button>
         <Button className="flex-1" onClick={save} disabled={ops.length === 0 && problems.length === 0}>
@@ -278,7 +297,7 @@ export function EditItems({
       </div>
 
       <Rule />
-      <CurrencySettings receipt={receipt} dispatch={dispatch} />
+      <CurrencySettings receipt={receipt} dispatch={dispatch} notify={notify} />
     </div>
   )
 }

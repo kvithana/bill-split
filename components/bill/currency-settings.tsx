@@ -41,7 +41,7 @@ export function CurrencyPicker({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent focusFirstField>
         <DialogTitle className="sr-only">{title}</DialogTitle>
         <Sheet title={title}>
           <div className="relative mt-4">
@@ -112,7 +112,15 @@ function CurrencyButton({ code, placeholder, onClick, label, compact }: { code?:
  * Paid overseas? Set the receipt's currency, then what it cost you at home (from your card
  * statement). Everyone's share is then shown in your currency, adding up to exactly that.
  */
-export function CurrencySettings({ receipt, dispatch }: { receipt: Receipt; dispatch: (...ops: Op[]) => DispatchResult }) {
+export function CurrencySettings({
+  receipt,
+  dispatch,
+  notify,
+}: {
+  receipt: Receipt
+  dispatch: (...ops: Op[]) => DispatchResult
+  notify?: (message: string) => void
+}) {
   const currency = receipt.metadata.currency
   const conversion = receipt.metadata.conversion
   const [picking, setPicking] = useState<"bill" | "home" | null>(null)
@@ -129,17 +137,25 @@ export function CurrencySettings({ receipt, dispatch }: { receipt: Receipt; disp
 
   const setBillCurrency = (code: string | null) => {
     const keep = code && conversion && conversion.currency !== code ? conversion : null
-    run({ type: "bill.currency", currency: code, conversion: keep })
+    if (run({ type: "bill.currency", currency: code, conversion: keep }) && code !== (currency ?? null)) {
+      notify?.(code ? `Receipt is in ${code}` : "Receipt currency cleared")
+    }
     if (code === home) setHome(code === "AUD" ? "USD" : "AUD")
   }
 
   const saveConversion = () => {
     if (!currency || !cents || cents <= 0) return
-    if (run({ type: "bill.currency", currency, conversion: { currency: home, totalInCents: cents } })) rememberHomeCurrency(home)
+    if (run({ type: "bill.currency", currency, conversion: { currency: home, totalInCents: cents } })) {
+      rememberHomeCurrency(home)
+      notify?.(`Shares now in ${home}`)
+    }
   }
 
   const clearConversion = () => {
-    if (run({ type: "bill.currency", currency: currency ?? null, conversion: null })) setCents(null)
+    if (run({ type: "bill.currency", currency: currency ?? null, conversion: null })) {
+      setCents(null)
+      notify?.(`Shares back in ${currency}`)
+    }
   }
 
   const dirty = conversion?.currency !== home || conversion?.totalInCents !== cents

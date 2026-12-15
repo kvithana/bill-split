@@ -314,6 +314,19 @@ describe("people", () => {
     expect(latest.lineItems[1].splitting?.portions).toEqual([])
   })
 
+  it("opening someone doesn't put the cursor in a field (no keyboard on phones); renaming confirms", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} />)
+    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ }))
+    const dialog = await screen.findByRole("dialog")
+    expect(document.activeElement?.tagName).not.toBe("INPUT")
+    const field = within(dialog).getByRole("textbox")
+    await user.clear(field)
+    await user.type(field, "Samira{Enter}")
+    expect(latest.people.find((p) => p.id === sam.id)?.name).toBe("Samira")
+    expect(notifications.at(-1)).toBe("Renamed to Samira")
+  })
+
   it("'This is me' switches identity", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} me={null} />)
@@ -352,6 +365,7 @@ describe("editing items", () => {
     ])
     expect(latest.lineItems[1].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
     expect(screen.getByRole("tab", { name: "Items" }).getAttribute("aria-selected")).toBe("true")
+    expect(notifications.at(-1)).toBe("Changes saved")
   })
 
   it("blocks saving an item with no price and says why", async () => {
