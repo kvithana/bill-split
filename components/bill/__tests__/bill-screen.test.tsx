@@ -294,21 +294,32 @@ describe("people", () => {
 })
 
 describe("ticking for someone else", () => {
+  it("works for a guest on a shared link too, and they can switch back", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} role="guest" me={jo} isShared />)
+    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ }))
+    await user.click(screen.getByRole("button", { name: "Claim Wine" }))
+    expect(latest.lineItems[1].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
+    await user.click(screen.getByRole("button", { name: "Back to me" }))
+    await user.click(screen.getByRole("button", { name: "Claim Beer" }))
+    expect(latest.lineItems[2].splitting?.portions).toEqual([{ personId: jo.id, portions: 1 }])
+  })
+
   it("tap a name, then ticks go to them, until you tap yourself again", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} />)
     const guests = within(screen.getByLabelText("People on this bill"))
 
     await user.click(guests.getByRole("button", { name: /Sam/ }))
-    expect(screen.getByText(/Ticking for Sam/)).toBeTruthy()
+    expect(within(screen.getByRole("status")).getByText("Sam")).toBeTruthy()
     await user.click(screen.getByRole("button", { name: "Claim Pizza" }))
     await user.click(screen.getByRole("button", { name: "Claim Wine" }))
     expect(latest.lineItems[0].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
     expect(latest.lineItems[1].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
     expect(screen.queryByRole("dialog")).toBeNull()
 
-    await user.click(guests.getByRole("button", { name: /Alex/ }))
-    expect(screen.queryByText(/Ticking for/)).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Back to me" }))
+    expect(screen.queryByText("Ticking for")).toBeNull()
     await user.click(screen.getByRole("button", { name: "Claim Pizza" }))
     expect(latest.lineItems[0].splitting?.portions.map((p) => p.personId).sort()).toEqual([alex.id, sam.id].sort())
   })

@@ -246,11 +246,7 @@ export function BillScreen({
                 (!claimer ? (
                   <p className="text-[13px] text-subtle">Tap a name, then tick what they had.</p>
                 ) : (
-                  !claimerIsMe && (
-                    <p className="text-[13px] text-subtle" aria-live="polite">
-                      Ticking for {claimer.name} · tap again for their details
-                    </p>
-                  )
+                  !claimerIsMe && <p className="text-[13px] text-subtle">Tap {claimer.name} again for their details.</p>
                 ))
               )}
               {addError && (
@@ -282,6 +278,17 @@ export function BillScreen({
                   </button>
                 ))}
               </div>
+              {/* Ticking for someone else: always in view while you scroll, one tap to stop */}
+              {tab === "items" && !locked && claimer && !claimerIsMe && (
+                <div role="status" className="flex min-h-11 animate-in fade-in-0 slide-in-from-top-1 items-center gap-2 border-b border-ink/15 px-5 duration-150">
+                  <span className="text-[13px] text-subtle">Ticking for</span>
+                  <PersonTag people={receipt.people} personId={claimer.id} />
+                  <span className="flex-1" />
+                  <button type="button" onClick={() => setClaimerId(null)} className="h-11 text-[13px] font-semibold uppercase tracking-[0.08em] text-brand-text">
+                    {me ? "Back to me" : "Done"}
+                  </button>
+                </div>
+              )}
             </nav>
 
             <main
