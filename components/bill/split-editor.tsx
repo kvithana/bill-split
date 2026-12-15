@@ -14,7 +14,7 @@ import {
 import type { DispatchResult } from "@/lib/client/bill-sync"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { fieldClass, MoneyInput, PenTick, PersonTag, Segmented, Sheet, Stepper } from "./primitives"
+import { colorFor, fieldClass, MoneyInput, PenTick, PersonTag, Segmented, Sheet, Stepper } from "./primitives"
 
 type Method = "units" | "shares" | "exact" | "proportional" | "equal"
 
@@ -69,6 +69,13 @@ function draftFrom(receipt: Receipt, targetId: string): { draft: Draft; kind: "i
   }
 }
 
+/** Whether a split is just "who had it" (one each, or counts for a multi-item line), so the quick view fits. */
+function isSimple(draft: Draft, kind: "item" | "adjustment", quantity: number): boolean {
+  if (kind !== "item") return false
+  if (quantity > 1) return draft.method === "units"
+  return draft.method === "shares" && Object.values(draft.portions).every((n) => n <= 1)
+}
+
 export function toSplitting(draft: Draft): ItemSplittingInput | AdjustmentSplittingInput {
   const portions = Object.entries(draft.portions)
     .filter(([, n]) => n > 0)
@@ -109,10 +116,14 @@ export function SplitEditor({
   const initial = useMemo(() => draftFrom(receipt, targetId), [receipt, targetId])
   const [draft, setDraft] = useState<Draft>(initial.draft)
   const [newName, setNewName] = useState("")
+  const [addingPerson, setAddingPerson] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const locked = Boolean(receipt.isSettled)
   const { kind, name, total, quantity } = initial
+  // Items open on "who had this?", where each tap applies at once. Uneven splits get the full editor.
+  const [quick, setQuick] = useState(() => isSimple(initial.draft, kind, quantity))
+  const [cameFromQuick, setCameFromQuick] = useState(false)
 
   const people = useMemo(
     () => [...receipt.people].sort((a, b) => (a.id === meId ? -1 : b.id === meId ? 1 : 0)),
@@ -134,7 +145,8 @@ export function SplitEditor({
   const methodOptions =
     kind === "item"
       ? [
-          ...(quantity > 1 ? [{ value: "units" as Method, label: "By count", hint: ITEM_HINTS.units }] : []),
+          // Counts are the quick view's job; this editor is for uneven splits.
+          ...(draft.method === "units" && !cameFromQuick ? [{ value: "units" as Method, label: "By count", hint: ITEM_HINTS.units }] : []),
           { value: "shares" as Method, label: "Shared", hint: ITEM_HINTS.shares },
           { value: "exact" as Method, label: "Amounts", hint: ITEM_HINTS.exact },
         ]
@@ -164,8 +176,10 @@ export function SplitEditor({
       case "units":
         return `${Math.min(claimedUnits, quantity)} of ${quantity} taken${unclaimed ? ` · ${money.bill(unclaimed)} unclaimed` : ""}`
       case "shares": {
-        const n = Object.values(draft.portions).filter((x) => x > 0).length
-        return n === 0 ? "Nobody yet. Tick who shared it." : `Split between ${n} ${n === 1 ? "person" : "people"}`
+        const ids = Object.keys(draft.portions).filter((id) => draft.portions[id] > 0)
+        if (ids.length === 0) return "Nobody yet. Tap who had it."
+        if (ids.length === 1) return `Just ${receipt.people.find((p) => p.id === ids[0])?.name ?? "one person"}`
+        return `Split between ${ids.length} people`
       }
       case "exact":
         return total - exactSum === 0 ? "Fully assigned" : `${money.bill(total - exactSum)} left to assign`
@@ -173,6 +187,18 @@ export function SplitEditor({
         return receipt.people.length === 0 ? "Add people to split this" : unclaimed ? `${money.bill(unclaimed)} waits on unclaimed items` : "Fully assigned"
     }
   })()
+
+  /** Quick view: apply each change straight away. */
+  const commit = (next: Draft) => {
+    setDraft(next)
+    const result = onSave(toSplitting(next))
+    setSaveError(result.ok ? null : result.error)
+  }
+  const toggle = (personId: string) => {
+    const on = (draft.portions[personId] ?? 0) > 0
+    commit({ ...draft, method: quantity > 1 ? "units" : "shares", portions: { ...draft.portions, [personId]: on ? 0 : 1 } })
+  }
+  const everyoneTicked = receipt.people.length > 0 && receipt.people.every((p) => (draft.portions[p.id] ?? 0) > 0)
 
   const handleSave = () => {
     const result = onSave(splitting)
@@ -238,6 +264,131 @@ export function SplitEditor({
     )
   }
 
+  const addForm = !locked && !addingPerson ? (
+    <button type="button" onClick={() => setAddingPerson(true)} className="flex h-11 items-center gap-2 text-[15px] text-subtle hover:text-ink">
+      <UserPlus className="h-4 w-4" /> Add someone
+    </button>
+  ) : !locked && (
+    <form
+      className="mt-1 flex items-center gap-2 pt-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        handleAdd()
+      }}
+    >
+      <input
+        aria-label="New person's name"
+        placeholder="Add someone"
+        value={newName}
+        maxLength={60}
+        enterKeyHint="done"
+        autoFocus
+        onChange={(e) => {
+          setNewName(e.target.value)
+          setAddError(null)
+        }}
+        onBlur={() => !newName.trim() && setAddingPerson(false)}
+        className={fieldClass}
+      />
+      <Button type="submit" variant="secondary" disabled={!newName.trim()}>
+        <UserPlus /> Add
+      </Button>
+    </form>
+  )
+
+  if (quick) {
+    return (
+      <Sheet title={name || "Item"} subtitle={`${money.bill(total)}${quantity > 1 ? ` · ${quantity} at ${money.bill(Math.round(total / quantity))} each` : ""}`}>
+        {locked && (
+          <p className="mt-4 flex items-center gap-2 text-[15px] text-subtle">
+            <Lock className="h-4 w-4 shrink-0" /> This bill is finalised, so splits are read-only.
+          </p>
+        )}
+        <div className="mt-5 flex items-baseline justify-between">
+          <h3 className="caps text-[13px] font-bold">Who had {quantity > 1 ? "these" : "this"}?</h3>
+          {quantity <= 1 && receipt.people.length > 1 && !locked && (
+            <button
+              type="button"
+              className="h-11 text-[13px] font-semibold uppercase tracking-[0.08em] text-brand-text"
+              onClick={() => commit({ ...draft, method: "shares", portions: Object.fromEntries(receipt.people.map((p) => [p.id, everyoneTicked ? 0 : 1])) })}
+            >
+              {everyoneTicked ? "Clear" : "Everyone"}
+            </button>
+          )}
+        </div>
+
+        <ul className="max-h-[46dvh] overflow-y-auto" aria-label="People">
+          {people.length === 0 && <li className="py-6 text-center text-[15px] text-subtle">Nobody on this bill yet. Add someone below.</li>}
+          {people.map((person) => {
+            const count = draft.portions[person.id] ?? 0
+            const ticked = count > 0
+            const othersTook = claimedUnits - count
+            return (
+              <li key={person.id} className="flex min-h-[56px] items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={ticked}
+                  disabled={locked}
+                  onClick={() => toggle(person.id)}
+                  className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left"
+                >
+                  <span className="relative h-5 w-5 shrink-0 border-2 border-ink transition-transform duration-150 group-active:scale-90">
+                    {ticked && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7" color={colorFor(receipt.people, person.id)} />}
+                  </span>
+                  <PersonTag people={receipt.people} personId={person.id} className={cn("transition-opacity", !ticked && "opacity-60")} />
+                  {person.id === meId && <span className="shrink-0 text-[15px] text-subtle">(you)</span>}
+                </button>
+                {quantity > 1 && ticked && (
+                  <Stepper
+                    label={`${person.name}'s quantity`}
+                    min={1}
+                    max={Math.max(1, quantity - othersTook)}
+                    value={count}
+                    onChange={(n) => commit({ ...draft, method: "units", portions: { ...draft.portions, [person.id]: n } })}
+                    disabled={locked}
+                  />
+                )}
+                <span className={cn("w-[4.5rem] shrink-0 text-right text-[15px] tabular-nums", amountFor(person.id) === 0 ? "text-subtle/60" : "font-medium")}>
+                  {money.bill(amountFor(person.id))}
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+        {addForm}
+        {addError && (
+          <p role="alert" className="mt-2 text-sm text-danger-text">
+            {addError}
+          </p>
+        )}
+
+        <p className={cn("mt-4 text-[15px]", saveError ? "font-medium text-danger-text" : "text-subtle")} role={saveError ? "alert" : undefined}>
+          {saveError ?? status}
+        </p>
+
+        <div className="mt-4 flex items-center gap-2">
+          {!locked && (
+            <Button
+              type="button"
+              variant="ghost"
+              className="flex-1 text-subtle"
+              onClick={() => {
+                setCameFromQuick(true)
+                setDraft((d) => ({ ...d, method: "shares", portions: Object.fromEntries(Object.entries(d.portions).map(([id, n]) => [id, n > 0 ? 1 : 0])) }))
+                setQuick(false)
+              }}
+            >
+              Split unevenly
+            </Button>
+          )}
+          <Button type="button" className="flex-1" onClick={onClose}>
+            Done
+          </Button>
+        </div>
+      </Sheet>
+    )
+  }
+
   return (
     <Sheet
       title={name || (kind === "item" ? "Item" : "Charge")}
@@ -269,31 +420,7 @@ export function SplitEditor({
         {people.map(personRow)}
       </ul>
 
-      {!locked && (
-        <form
-          className="mt-1 flex items-center gap-2 border-t border-line pt-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            handleAdd()
-          }}
-        >
-          <input
-            aria-label="New person's name"
-            placeholder="Add someone"
-            value={newName}
-            maxLength={60}
-            enterKeyHint="done"
-            onChange={(e) => {
-              setNewName(e.target.value)
-              setAddError(null)
-            }}
-            className={fieldClass}
-          />
-          <Button type="submit" variant="secondary" disabled={!newName.trim()}>
-            <UserPlus /> Add
-          </Button>
-        </form>
-      )}
+      {addForm}
       {addError && (
         <p role="alert" className="mt-2 text-sm text-danger-text">
           {addError}
@@ -310,8 +437,19 @@ export function SplitEditor({
       )}
 
       <div className="mt-4 flex gap-2">
-        <Button type="button" variant="ghost" className="flex-1" onClick={onClose}>
-          {locked ? "Close" : "Cancel"}
+        <Button
+          type="button"
+          variant="ghost"
+          className="flex-1"
+          onClick={() => {
+            if (!cameFromQuick) return onClose()
+            // Back to "who had this?" with what's saved
+            setDraft(draftFrom(receipt, targetId).draft)
+            setCameFromQuick(false)
+            setQuick(true)
+          }}
+        >
+          {locked ? "Close" : cameFromQuick ? "Back" : "Cancel"}
         </Button>
         {!locked && (
           <Button type="button" className="flex-1" onClick={handleSave} disabled={!changed || !!preview.error}>

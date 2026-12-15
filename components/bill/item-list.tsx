@@ -4,7 +4,7 @@ import type { Person, Receipt, ReceiptAdjustment, ReceiptLineItem } from "@/lib/
 import type { Allocation, SplitResult } from "@/lib/split/engine"
 import { useMoney } from "./money"
 import { cn } from "@/lib/utils"
-import { colorFor, Hand, Line, PenTick, PersonTag, Rule } from "./primitives"
+import { Hand, Line, PenTick, PersonTag, Rule } from "./primitives"
 
 const ADJUSTMENT_METHOD_LABEL: Record<string, string> = {
   proportional: "Split by spend",
@@ -51,14 +51,14 @@ function Meta({ people, allocation, item }: { people: Person[]; allocation: Allo
   )
 }
 
-function Amounts({ total, mine, label = "you" }: { total: number; mine: number; label?: string }) {
+function Amounts({ total, mine }: { total: number; mine: number }) {
   const money = useMoney()
   return (
     <span className="shrink-0 text-right">
       <span className="block text-[15px] tabular-nums">{money.bill(total)}</span>
       {mine !== 0 && (
         <Hand className="mt-1 block text-[19px]">
-          {label} {money.bill(mine)}
+          you {money.bill(mine)}
         </Hand>
       )}
     </span>
@@ -70,7 +70,6 @@ export function ItemRow({
   allocation,
   people,
   meId,
-  claimerName,
   locked,
   onToggleMine,
   onOpen,
@@ -79,8 +78,6 @@ export function ItemRow({
   allocation: Allocation
   people: Person[]
   meId: string | null
-  /** Set when ticking for someone else. */
-  claimerName?: string
   locked: boolean
   onToggleMine: (item: ReceiptLineItem, portions: number) => void
   onOpen: (id: string) => void
@@ -89,25 +86,33 @@ export function ItemRow({
   const mine = meId ? (item.splitting?.portions.find((p) => p.personId === meId)?.portions ?? 0) : 0
   const myAmount = meId ? (allocation.byPerson[meId] ?? 0) : 0
   const canQuickClaim = Boolean(meId) && !locked && method !== "exact"
-  const isMine = mine > 0 || myAmount !== 0
-
-  const mainAction = () => (canQuickClaim ? onToggleMine(item, mine > 0 ? 0 : 1) : onOpen(item.id))
-  const mainLabel = canQuickClaim ? (mine > 0 ? `Unclaim ${item.name}` : `Claim ${item.name}`) : `Split ${item.name}`
 
   return (
     <li className="flex items-stretch">
+      {/* The box: "I had this", one tap. */}
+      {canQuickClaim && (
+        <button
+          type="button"
+          onClick={() => onToggleMine(item, mine > 0 ? 0 : 1)}
+          aria-label={mine > 0 ? `Unclaim ${item.name}` : `Claim ${item.name}`}
+          aria-pressed={mine > 0}
+          className="group flex w-14 shrink-0 items-start justify-center pl-2 pt-[14px] transition-colors active:bg-ink/[0.04]"
+        >
+          <span aria-hidden className="relative h-5 w-5 border-2 border-ink transition-transform duration-150 group-active:scale-90">
+            {mine > 0 && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" />}
+          </span>
+        </button>
+      )}
+      {/* The rest of the line: who had it. */}
       <button
         type="button"
-        onClick={mainAction}
-        aria-label={mainLabel}
-        aria-pressed={canQuickClaim ? mine > 0 : undefined}
-        className="group flex min-h-[60px] min-w-0 flex-1 items-start gap-3 py-3 pl-5 pr-2 text-left transition-colors active:bg-ink/[0.04]"
-      >
-        {canQuickClaim && (
-          <span aria-hidden className="relative mt-0.5 h-5 w-5 shrink-0 border-2 border-ink transition-transform duration-150 group-active:scale-90">
-            {mine > 0 && <PenTick className="absolute -left-1 -top-2.5 h-7 w-7 text-brand-text" color={claimerName && meId ? colorFor(people, meId) : undefined} />}
-          </span>
+        onClick={() => onOpen(item.id)}
+        aria-label={`Split options for ${item.name}`}
+        className={cn(
+          "flex min-h-[60px] min-w-0 flex-1 items-start gap-3 py-3 pr-5 text-left transition-colors active:bg-ink/[0.04]",
+          canQuickClaim ? "pl-1" : "pl-5"
         )}
+      >
         <span className="min-w-0 flex-1">
           <span className="block text-[15px] font-semibold uppercase leading-snug">
             {item.quantity !== 1 && <span className="font-normal text-subtle">{item.quantity} × </span>}
@@ -115,14 +120,7 @@ export function ItemRow({
           </span>
           <Meta people={people} allocation={allocation} item={item} />
         </span>
-      </button>
-      <button
-        type="button"
-        onClick={() => onOpen(item.id)}
-        aria-label={`Split options for ${item.name}`}
-        className="flex min-w-[5.5rem] shrink-0 items-start justify-end py-3 pr-5 text-right transition-colors active:bg-ink/[0.04]"
-      >
-        <Amounts total={item.totalPriceInCents} mine={myAmount} label={claimerName} />
+        <Amounts total={item.totalPriceInCents} mine={myAmount} />
       </button>
     </li>
   )
@@ -132,13 +130,11 @@ export function AdjustmentRow({
   adjustment,
   allocation,
   meId,
-  claimerName,
   onOpen,
 }: {
   adjustment: ReceiptAdjustment
   allocation: Allocation
   meId: string | null
-  claimerName?: string
   onOpen: (id: string) => void
 }) {
   const myAmount = meId ? (allocation.byPerson[meId] ?? 0) : 0
@@ -155,7 +151,7 @@ export function AdjustmentRow({
           <span className="mt-0.5 block truncate text-[13px] text-subtle">{ADJUSTMENT_METHOD_LABEL[adjustment.splitting.method]}</span>
         </span>
         <span className="pr-5">
-          <Amounts total={adjustment.amountInCents} mine={myAmount} label={claimerName} />
+          <Amounts total={adjustment.amountInCents} mine={myAmount} />
         </span>
       </button>
     </li>
@@ -166,15 +162,12 @@ export function ItemList({
   receipt,
   split,
   meId,
-  claimerName,
   onToggleMine,
   onOpen,
 }: {
   receipt: Receipt
   split: SplitResult
-  /** Whose ticks the list shows and changes: you, or whoever you're ticking for. */
   meId: string | null
-  claimerName?: string
   onToggleMine: (item: ReceiptLineItem, portions: number) => void
   onOpen: (id: string) => void
 }) {
@@ -189,7 +182,7 @@ export function ItemList({
       <div className="px-5 pt-4">
         <p className="text-[13px] text-subtle">{toClaim === 0 ? "All claimed" : `${toClaim} to claim`}</p>
         {nothingMine && !locked && (
-          <p className="mt-1 text-[13px] text-subtle">{claimerName ? `Tick what ${claimerName} had.` : "Tick what you had."} Shared something? Tap its price.</p>
+          <p className="mt-1 text-[13px] text-subtle">Tick what you had. Tap an item to split it with others.</p>
         )}
       </div>
 
@@ -198,7 +191,7 @@ export function ItemList({
       ) : (
         <ul aria-label="Items">
           {receipt.lineItems.map((item) => (
-            <ItemRow key={item.id} item={item} allocation={byId.get(item.id)!} people={receipt.people} meId={meId} claimerName={claimerName} locked={locked} onToggleMine={onToggleMine} onOpen={onOpen} />
+            <ItemRow key={item.id} item={item} allocation={byId.get(item.id)!} people={receipt.people} meId={meId} locked={locked} onToggleMine={onToggleMine} onOpen={onOpen} />
           ))}
         </ul>
       )}
@@ -209,7 +202,7 @@ export function ItemList({
           <Line className="px-5 pb-1 pt-3 text-[15px]" label={<span className="caps text-[13px] text-subtle">Subtotal</span>} value={money.bill(split.itemsTotalInCents)} />
           <ul aria-label="Charges and discounts">
             {receipt.adjustments.map((adj) => (
-              <AdjustmentRow key={adj.id} adjustment={adj} allocation={byId.get(adj.id)!} meId={meId} claimerName={claimerName} onOpen={onOpen} />
+              <AdjustmentRow key={adj.id} adjustment={adj} allocation={byId.get(adj.id)!} meId={meId} onOpen={onOpen} />
             ))}
           </ul>
         </>

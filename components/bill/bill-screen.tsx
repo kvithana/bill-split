@@ -82,7 +82,6 @@ export function BillScreen({
   const [editing, setEditing] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
   const [personId, setPersonId] = useState<string | null>(null)
-  const [claimerId, setClaimerId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState("")
   const [addError, setAddError] = useState<string | null>(null)
@@ -99,19 +98,9 @@ export function BillScreen({
 
   const addPerson = (name: string): DispatchResult => dispatch({ type: "person.add", person: { id: generateId(), name } })
 
-  // Who ticks go to: you by default, or whoever's name was tapped last (handy for the organiser).
-  const claimer = receipt.people.find((p) => p.id === claimerId) ?? me ?? null
-  const claimerIsMe = Boolean(claimer && claimer.id === meId)
-
   const toggleMine = (item: ReceiptLineItem, portions: number) => {
-    if (!claimer) return
-    run({ type: "item.claim", itemId: item.id, personId: claimer.id, portions })
-  }
-
-  // First tap on a name: tick for them. Tap them again: their details.
-  const tapPerson = (id: string) => {
-    if (claimer?.id === id) setPersonId(id)
-    else setClaimerId(id)
+    if (!meId) return
+    run({ type: "item.claim", itemId: item.id, personId: meId, portions })
   }
 
   // Finalising is reversible, so it happens at once with an Undo rather than a confirm step.
@@ -186,21 +175,8 @@ export function BillScreen({
               <div className="flex flex-wrap items-center gap-x-2" aria-label="People on this bill">
                 <span className="caps mr-1 text-[13px] text-subtle">Guests</span>
                 {receipt.people.map((person) => (
-                  <button
-                    key={person.id}
-                    type="button"
-                    onClick={() => tapPerson(person.id)}
-                    aria-pressed={claimer?.id === person.id}
-                    className="inline-flex min-h-11 items-center gap-1"
-                  >
-                    <PersonTag
-                      people={receipt.people}
-                      personId={person.id}
-                      className={cn(
-                        "h-7 px-2 text-[15px] transition-[box-shadow,opacity]",
-                        claimer?.id === person.id && receipt.people.length > 1 && "ring-2 ring-ink ring-offset-2 ring-offset-page"
-                      )}
-                    />
+                  <button key={person.id} type="button" onClick={() => setPersonId(person.id)} className="inline-flex min-h-11 items-center gap-1">
+                    <PersonTag people={receipt.people} personId={person.id} className="h-7 px-2 text-[15px]" />
                     {person.id === meId && <Hand className="text-[19px]">(you)</Hand>}
                   </button>
                 ))}
@@ -242,12 +218,7 @@ export function BillScreen({
               {receipt.people.length === 0 ? (
                 <p className="text-[13px] text-subtle">Add the people who were there.</p>
               ) : (
-                !locked &&
-                (!claimer ? (
-                  <p className="text-[13px] text-subtle">Tap a name, then tick what they had.</p>
-                ) : (
-                  !claimerIsMe && <p className="text-[13px] text-subtle">Tap {claimer.name} again for their details.</p>
-                ))
+                !me && <p className="text-[13px] text-subtle">Which one are you? Tap your name to claim with one tap.</p>
               )}
               {addError && (
                 <p role="alert" className="mt-1 text-sm text-danger-text">
@@ -278,17 +249,6 @@ export function BillScreen({
                   </button>
                 ))}
               </div>
-              {/* Ticking for someone else: always in view while you scroll, one tap to stop */}
-              {tab === "items" && !locked && claimer && !claimerIsMe && (
-                <div role="status" className="flex min-h-11 animate-in fade-in-0 slide-in-from-top-1 items-center gap-2 border-b border-ink/15 px-5 duration-150">
-                  <span className="text-[13px] text-subtle">Ticking for</span>
-                  <PersonTag people={receipt.people} personId={claimer.id} />
-                  <span className="flex-1" />
-                  <button type="button" onClick={() => setClaimerId(null)} className="h-11 text-[13px] font-semibold uppercase tracking-[0.08em] text-brand-text">
-                    {me ? "Back to me" : "Done"}
-                  </button>
-                </div>
-              )}
             </nav>
 
             <main
@@ -304,14 +264,7 @@ export function BillScreen({
                       <span>Splits are final. {isOwner ? "Reopen them from Summary to make changes." : "Ask the organiser if something needs changing."}</span>
                     </p>
                   )}
-                  <ItemList
-                    receipt={receipt}
-                    split={split}
-                    meId={claimer?.id ?? null}
-                    claimerName={claimerIsMe ? undefined : claimer?.name}
-                    onToggleMine={toggleMine}
-                    onOpen={setEditing}
-                  />
+                  <ItemList receipt={receipt} split={split} meId={meId} onToggleMine={toggleMine} onOpen={setEditing} />
                 </>
               )}
               {tab === "summary" && (

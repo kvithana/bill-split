@@ -84,14 +84,30 @@ describe("claiming items", () => {
     expect(footerShare().textContent).toContain("$0.00")
   })
 
-  it("without an identity, tapping an item opens the split editor instead", async () => {
+  it("without an identity there's no tick box; tapping an item asks who had it", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} me={null} />)
-    await user.click(screen.getByRole("button", { name: "Split Pizza" }))
-    expect(await screen.findByRole("radiogroup", { name: "How to split" })).toBeTruthy()
+    expect(screen.queryByRole("button", { name: "Claim Pizza" })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
+    expect(await screen.findByText("Who had this?")).toBeTruthy()
   })
 
-  it("splits a shared item evenly from the editor and shows everyone's amount", async () => {
+  it("tapping names in the item sheet assigns it straight away, no Save step", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} />)
+    await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: /Sam/ }))
+    expect(latest.lineItems[0].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
+    await user.click(within(dialog).getByRole("button", { name: /Jo/ }))
+    expect(latest.lineItems[0].splitting?.portions.map((p) => p.personId).sort()).toEqual([jo.id, sam.id].sort())
+    await user.click(within(dialog).getByRole("button", { name: /Sam/ }))
+    expect(latest.lineItems[0].splitting?.portions).toEqual([{ personId: jo.id, portions: 1 }])
+    await user.click(within(dialog).getByRole("button", { name: "Done" }))
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
+  it("splits a shared item between everyone and shows everyone's amount", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} />)
     await user.click(screen.getByRole("button", { name: "Split options for Wine" }))
@@ -100,26 +116,41 @@ describe("claiming items", () => {
     expect(within(dialog).getByText("Split between 3 people")).toBeTruthy()
     // 4000 / 3 → 1334, 1333, 1333 with the cent going deterministically.
     expect(within(dialog).getAllByText(/\$13\.3[34]/)).toHaveLength(3)
-    await user.click(within(dialog).getByRole("button", { name: "Save split" }))
 
     const wine = latest.lineItems.find((i) => i.id === "wine")!
     expect(wine.splitting?.method).toBe("shares")
     expect(wine.splitting?.portions).toHaveLength(3)
-    expect(screen.queryByRole("dialog")).toBeNull()
+    expect(within(dialog).getByRole("button", { name: "Clear" })).toBeTruthy()
   })
 
-  it("takes some of a multi-quantity item with the stepper", async () => {
+  it("splits a multi-quantity item by count: tap a name, then use the stepper", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} />)
     await user.click(screen.getByRole("button", { name: "Split options for Beer" }))
     const dialog = await screen.findByRole("dialog")
-    expect(within(dialog).getByRole("radio", { name: "By count" }).getAttribute("aria-checked")).toBe("true")
-    await user.click(within(dialog).getByRole("button", { name: "More Sam's quantity" }))
+    expect(within(dialog).getByText("Who had these?")).toBeTruthy()
+    await user.click(within(dialog).getByRole("button", { name: /Sam/ }))
     await user.click(within(dialog).getByRole("button", { name: "More Sam's quantity" }))
     expect(within(dialog).getByText(/2 of 3 taken · \$9\.00 unclaimed/)).toBeTruthy()
-    await user.click(within(dialog).getByRole("button", { name: "Save split" }))
     expect(latest.lineItems[2].splitting?.portions).toEqual([{ personId: sam.id, portions: 2 }])
-    expect(screen.getByText("1 of 3 left")).toBeTruthy()
+    // Only one beer is left for everyone else.
+    await user.click(within(dialog).getByRole("button", { name: /Jo/ }))
+    expect(within(dialog).getByRole("button", { name: "More Jo's quantity" }).hasAttribute("disabled")).toBe(true)
+    await user.click(within(dialog).getByRole("button", { name: "Done" }))
+    expect(latest.lineItems[2].splitting?.portions.reduce((n, p) => n + p.portions, 0)).toBe(3)
+    expect(screen.queryByText(/of 3 left/)).toBeNull()
+  })
+
+  it("'Split unevenly' opens the full editor, and Back returns to who had it", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} />)
+    await user.click(screen.getByRole("button", { name: "Split options for Beer" }))
+    const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Split unevenly" }))
+    expect(within(dialog).getByRole("radio", { name: "Shared" }).getAttribute("aria-checked")).toBe("true")
+    expect(within(dialog).queryByRole("radio", { name: "By count" })).toBeNull()
+    await user.click(within(dialog).getByRole("button", { name: "Back" }))
+    expect(within(dialog).getByText("Who had these?")).toBeTruthy()
   })
 
   it("won't save exact amounts that add up to more than the item", async () => {
@@ -127,6 +158,7 @@ describe("claiming items", () => {
     render(<Harness initial={dinner()} />)
     await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
     const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Split unevenly" }))
     await user.click(within(dialog).getByRole("radio", { name: "Amounts" }))
     await user.type(within(dialog).getByRole("textbox", { name: "Alex's amount" }), "20")
     await user.type(within(dialog).getByRole("textbox", { name: "Sam's amount" }), "10")
@@ -139,6 +171,7 @@ describe("claiming items", () => {
     render(<Harness initial={dinner()} />)
     await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
     const dialog = await screen.findByRole("dialog")
+    await user.click(within(dialog).getByRole("button", { name: "Add someone" }))
     await user.type(within(dialog).getByRole("textbox", { name: "New person's name" }), "Riley{Enter}")
     expect(latest.people.map((p) => p.name)).toContain("Riley")
     expect(within(dialog).getByRole("button", { name: /Riley/ })).toBeTruthy()
@@ -200,7 +233,7 @@ describe("settling up", () => {
     await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
     const dialog = await screen.findByRole("dialog")
     await user.click(within(dialog).getByRole("button", { name: /Sam/ }))
-    await user.click(within(dialog).getByRole("button", { name: "Save split" }))
+    await user.click(within(dialog).getByRole("button", { name: "Done" }))
     await user.click(screen.getByRole("tab", { name: "Summary" }))
     expect(screen.getByText(/\$\d+\.\d\d to go/)).toBeTruthy()
     expect(latest.people.find((p) => p.id === sam.id)!.payment!.amountInCents).toBe(samPaid)
@@ -233,9 +266,11 @@ describe("settling up", () => {
     await user.click(screen.getByRole("tab", { name: "Items" }))
     expect(screen.getByText(/Splits are final/)).toBeTruthy()
     // The main tap now opens a read-only editor rather than unclaiming.
-    await user.click(screen.getByRole("button", { name: "Split Pizza" }))
+    expect(screen.queryByRole("button", { name: "Unclaim Pizza" })).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Split options for Pizza" }))
     const dialog = await screen.findByRole("dialog")
     expect(within(dialog).getByText(/finalised, so splits are read-only/)).toBeTruthy()
+    expect(within(dialog).getByRole("button", { name: /Sam/ }).hasAttribute("disabled")).toBe(true)
     expect(within(dialog).queryByRole("button", { name: "Save split" })).toBeNull()
   })
 
@@ -270,9 +305,7 @@ describe("people", () => {
     const start = applyOps(dinner(), [{ type: "item.claim", itemId: "wine", personId: sam.id, portions: 1 }], { role: "owner", now: "" })
     if (!start.ok) throw new Error()
     render(<Harness initial={start.receipt} />)
-    const sam_ = within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ })
-    await user.click(sam_) // tick for Sam
-    await user.click(sam_) // then Sam's details
+    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ }))
     const dialog = await screen.findByRole("dialog")
     await user.click(within(dialog).getByRole("button", { name: "Remove from bill" }))
     expect(within(dialog).getByText(/goes back to unclaimed/)).toBeTruthy()
@@ -284,44 +317,10 @@ describe("people", () => {
   it("'This is me' switches identity", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} me={null} />)
-    const jo_ = within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo/ })
-    await user.click(jo_)
-    await user.click(jo_)
+    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo/ }))
     await user.click(await screen.findByRole("button", { name: "This is me" }))
     expect(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Jo.*\(you\)/ })).toBeTruthy()
     expect(screen.getByText("Your share")).toBeTruthy()
-  })
-})
-
-describe("ticking for someone else", () => {
-  it("works for a guest on a shared link too, and they can switch back", async () => {
-    const user = userEvent.setup()
-    render(<Harness initial={dinner()} role="guest" me={jo} isShared />)
-    await user.click(within(screen.getByLabelText("People on this bill")).getByRole("button", { name: /Sam/ }))
-    await user.click(screen.getByRole("button", { name: "Claim Wine" }))
-    expect(latest.lineItems[1].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
-    await user.click(screen.getByRole("button", { name: "Back to me" }))
-    await user.click(screen.getByRole("button", { name: "Claim Beer" }))
-    expect(latest.lineItems[2].splitting?.portions).toEqual([{ personId: jo.id, portions: 1 }])
-  })
-
-  it("tap a name, then ticks go to them, until you tap yourself again", async () => {
-    const user = userEvent.setup()
-    render(<Harness initial={dinner()} />)
-    const guests = within(screen.getByLabelText("People on this bill"))
-
-    await user.click(guests.getByRole("button", { name: /Sam/ }))
-    expect(within(screen.getByRole("status")).getByText("Sam")).toBeTruthy()
-    await user.click(screen.getByRole("button", { name: "Claim Pizza" }))
-    await user.click(screen.getByRole("button", { name: "Claim Wine" }))
-    expect(latest.lineItems[0].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
-    expect(latest.lineItems[1].splitting?.portions).toEqual([{ personId: sam.id, portions: 1 }])
-    expect(screen.queryByRole("dialog")).toBeNull()
-
-    await user.click(screen.getByRole("button", { name: "Back to me" }))
-    expect(screen.queryByText("Ticking for")).toBeNull()
-    await user.click(screen.getByRole("button", { name: "Claim Pizza" }))
-    expect(latest.lineItems[0].splitting?.portions.map((p) => p.personId).sort()).toEqual([alex.id, sam.id].sort())
   })
 })
 
