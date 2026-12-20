@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState, type MutableRefObject } from "react"
 import { Plus, Trash2 } from "lucide-react"
 import type { Receipt } from "@/lib/types"
 import type { Op } from "@/lib/split/ops"
@@ -81,12 +81,18 @@ export function EditItems({
   dispatch,
   notify,
   onDone,
+  onDirtyChange,
+  saveRef,
 }: {
   receipt: Receipt
   dispatch: (...ops: Op[]) => DispatchResult
   notify?: (message: string) => void
   /** `saved` is true when something actually changed. */
   onDone: (saved: boolean) => void
+  /** Told whenever the draft starts or stops differing from the bill. */
+  onDirtyChange?: (dirty: boolean) => void
+  /** Lets the screen save from its "unsaved changes" prompt. Returns whether it saved. */
+  saveRef?: MutableRefObject<(() => boolean) | null>
 }) {
   const money = useMoney()
   const [draft, setDraft] = useState<EditDraft>(() => draftFromReceipt(receipt))
@@ -114,16 +120,33 @@ export function EditItems({
   const updateAdjustment = (id: string, patch: Partial<AdjustmentDraft>) =>
     setDraft((d) => ({ ...d, adjustments: d.adjustments.map((a) => (a.id === id ? { ...a, ...patch } : a)) }))
 
-  const save = () => {
+  const dirty = ops.length > 0 || problems.length > 0
+  useEffect(() => {
+    onDirtyChange?.(dirty)
+  }, [dirty, onDirtyChange])
+  useEffect(() => () => onDirtyChange?.(false), [onDirtyChange])
+
+  const save = (): boolean => {
     if (problems.length > 0) {
       setShowProblems(true)
-      return
+      return false
     }
-    if (ops.length === 0) return onDone(false)
+    if (ops.length === 0) {
+      onDone(false)
+      return true
+    }
     const result = dispatch(...ops)
     if (result.ok) onDone(true)
     else setError(result.error)
+    return result.ok
   }
+  useEffect(() => {
+    if (!saveRef) return
+    saveRef.current = save
+    return () => {
+      saveRef.current = null
+    }
+  })
 
   if (locked) {
     return (

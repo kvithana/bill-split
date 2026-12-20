@@ -383,6 +383,47 @@ describe("editing items", () => {
     expect(notifications.at(-1)).toBe("Changes saved")
   })
 
+  it("leaving the Edit tab with unsaved changes asks first: keep editing, discard, or save", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} />)
+    await user.click(screen.getByRole("tab", { name: "Edit" }))
+    const price = screen.getByRole("textbox", { name: "Item 1 price" })
+    await user.clear(price)
+    await user.type(price, "30")
+
+    // Keep editing: nothing lost, still on Edit
+    await user.click(screen.getByRole("tab", { name: "Summary" }))
+    let dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByText("Save your changes?")).toBeTruthy()
+    await user.click(within(dialog).getByRole("button", { name: "Keep editing" }))
+    expect(screen.getByRole("tab", { name: "Edit" }).getAttribute("aria-selected")).toBe("true")
+    expect((screen.getByRole("textbox", { name: "Item 1 price" }) as HTMLInputElement).value).toBe("30.00")
+
+    // Save: saved, and on to where you were going
+    await user.click(screen.getByRole("tab", { name: "Summary" }))
+    dialog = await screen.findByRole("dialog")
+    await act(async () => {
+      await user.click(within(dialog).getByRole("button", { name: "Save changes" }))
+    })
+    expect(latest.lineItems[0].totalPriceInCents).toBe(3000)
+    expect(screen.getByRole("tab", { name: "Summary" }).getAttribute("aria-selected")).toBe("true")
+  })
+
+  it("discarding unsaved changes leaves the bill as it was", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={dinner()} />)
+    await user.click(screen.getByRole("tab", { name: "Edit" }))
+    await user.type(screen.getByRole("textbox", { name: "Item 1 name" }), " slice")
+    await user.click(screen.getByRole("tab", { name: "Items" }))
+    await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Discard changes" }))
+    expect(latest.lineItems[0].name).toBe("Pizza")
+    expect(screen.getByRole("tab", { name: "Items" }).getAttribute("aria-selected")).toBe("true")
+    // Clean draft: switching tabs again doesn't ask
+    await user.click(screen.getByRole("tab", { name: "Edit" }))
+    await user.click(screen.getByRole("tab", { name: "Summary" }))
+    expect(screen.queryByRole("dialog")).toBeNull()
+  })
+
   it("blocks saving an item with no price and says why", async () => {
     const user = userEvent.setup()
     render(<Harness initial={dinner()} />)

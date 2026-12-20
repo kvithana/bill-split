@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { motion } from "framer-motion"
 import { ArrowLeft, Check, ChevronRight, ImageIcon, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
 import type { Person, ReceiptLineItem } from "@/lib/types"
@@ -21,6 +21,7 @@ import { ItemList } from "./item-list"
 import { SummaryPanel } from "./summary-panel"
 import { SplitEditor } from "./split-editor"
 import { ShareSheet } from "./share-sheet"
+import { Button } from "@/components/ui/button"
 import { PersonDialog } from "./person-dialog"
 import { EditItems } from "./edit-items"
 import { LeaveLink, LeaveProvider, PrintedPaper } from "@/components/paper-motion"
@@ -73,6 +74,23 @@ export function BillScreen({
   const meId = me?.id ?? null
 
   const [tab, setTab] = useState<Tab>("items")
+  // Unsaved edits: leaving the Edit tab asks first, and so does closing the page.
+  const editDirty = useRef(false)
+  const saveEdit = useRef<(() => boolean) | null>(null)
+  const [pendingLeave, setPendingLeave] = useState<{ go: () => void } | null>(null)
+  const onEditDirty = useCallback((dirty: boolean) => {
+    editDirty.current = dirty
+  }, [])
+  const guardEdit = (go: () => void) => (editDirty.current ? setPendingLeave({ go }) : go())
+  useEffect(() => {
+    const warn = (event: BeforeUnloadEvent) => {
+      if (!editDirty.current) return
+      event.preventDefault()
+      event.returnValue = ""
+    }
+    window.addEventListener("beforeunload", warn)
+    return () => window.removeEventListener("beforeunload", warn)
+  }, [])
   const [editing, setEditing] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
   const [showPhoto, setShowPhoto] = useState(false)
@@ -132,7 +150,16 @@ export function BillScreen({
       <div className="stack-base mx-auto max-w-[460px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
         {/* On the counter, above the receipt */}
         <div className="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-          <LeaveLink href="/" aria-label="All bills" className="paper flex h-11 w-11 items-center justify-center shadow-sm transition-transform active:translate-y-px">
+          <LeaveLink
+            href="/"
+            aria-label="All bills"
+            onClick={(event) => {
+              if (!editDirty.current) return
+              event.preventDefault()
+              const link = event.currentTarget
+              setPendingLeave({ go: () => link.click() })
+            }}
+            className="paper flex h-11 w-11 items-center justify-center shadow-sm transition-transform active:translate-y-px">
             <ArrowLeft className="h-5 w-5" />
           </LeaveLink>
           <SyncStatus bill={bill} />
@@ -243,7 +270,7 @@ export function BillScreen({
                     role="tab"
                     type="button"
                     aria-selected={tab === value}
-                    onClick={() => setTab(value)}
+                    onClick={() => value !== tab && guardEdit(() => setTab(value))}
                     className={cn(
                       "relative h-11 text-[13px] font-semibold uppercase tracking-[0.1em] transition-colors",
                       tab === value ? "text-ink" : "text-subtle hover:text-ink"
@@ -291,6 +318,8 @@ export function BillScreen({
                   receipt={receipt}
                   dispatch={run}
                   notify={notify}
+                  onDirtyChange={onEditDirty}
+                  saveRef={saveEdit}
                   onDone={(saved) => {
                     setTab("items")
                     if (saved) notify("Changes saved")
@@ -360,6 +389,43 @@ export function BillScreen({
             onReset={bill.resetShareLink}
             onError={(message) => notify(message, "error")}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(pendingLeave)} onOpenChange={(open) => !open && setPendingLeave(null)}>
+        <DialogContent>
+          <DialogTitle className="sr-only">Unsaved changes</DialogTitle>
+          <Sheet title="Save your changes?" subtitle="You've edited this bill but haven't saved yet.">
+            <div className="mt-6 flex flex-col gap-2">
+              <Button
+                onClick={() => {
+                  const go = pendingLeave?.go
+                  setPendingLeave(null)
+                  if (saveEdit.current?.()) {
+                    editDirty.current = false
+                    go?.()
+                  }
+                }}
+              >
+                Save changes
+              </Button>
+              <Button
+                variant="ghost"
+                className="text-danger-text"
+                onClick={() => {
+                  const go = pendingLeave?.go
+                  editDirty.current = false
+                  setPendingLeave(null)
+                  go?.()
+                }}
+              >
+                Discard changes
+              </Button>
+              <Button variant="ghost" className="text-subtle" onClick={() => setPendingLeave(null)}>
+                Keep editing
+              </Button>
+            </div>
+          </Sheet>
         </DialogContent>
       </Dialog>
 
