@@ -11,7 +11,7 @@ import { alex, bill, item, sam } from "@/test/fixtures"
 const OWNER = "owner-device-1234"
 
 /** A transport backed by the real repository, so client and server rules are exercised together. */
-async function setup(options: { failures?: ApiError[] } = {}) {
+async function setup(options: { failures?: ApiError[]; waitForConnection?: () => Promise<void> } = {}) {
   const repo = new ReceiptRepository(createMemoryReceiptTable())
   const shared = await repo.share(
     bill({ people: [alex, sam], lineItems: [item("pizza", 2400), item("beer", 3000, { quantity: 3 })] }),
@@ -43,6 +43,8 @@ async function setup(options: { failures?: ApiError[] } = {}) {
     onError,
     onConfirmed,
     sleep: async () => {},
+    waitForConnection: options.waitForConnection ?? (async () => {}),
+    pendingStore: { load: () => [], save: () => {} },
   })
   return { repo, shared, sync, calls, onError, onConfirmed }
 }
@@ -131,13 +133,58 @@ describe("BillSync", () => {
     expect(snapshot.receipt.isSettled).toBe(true) // refreshed
   })
 
-  it("gives up after repeated temporary failures and says so", async () => {
-    const offline = () => new ApiError("You seem to be offline.", 0, "offline")
-    const { sync, onError } = await setup({ failures: [offline(), offline(), offline(), offline()] })
+  it("gives up after repeated server trouble and says so", async () => {
+    const busy = () => new ApiError("Server busy.", 503, "unavailable")
+    const { sync, onError } = await setup({ failures: [busy(), busy(), busy(), busy()] })
     sync.dispatch([claim("pizza", alex.id, 1)])
     await sync.flush()
     expect(onError).toHaveBeenCalledWith(expect.stringMatching(/Couldn't save your change/))
     expect(portionsOf(sync.getSnapshot().receipt, 0)).toEqual([])
+  })
+
+  it("offline, keeps changes waiting (and says so) until there's a connection, then sends them", async () => {
+    const offline = () => new ApiError("You seem to be offline.", 0, "offline")
+    let reconnect: () => void = () => {}
+    const waits: number[] = []
+    // Each wait resolves only when we say the connection is back.
+    const waitForConnection = () =>
+      new Promise<void>((resolve) => {
+        waits.push(1)
+        reconnect = resolve
+      })
+    const { sync, onError, repo, shared } = await setup({ failures: [offline(), offline(), offline(), offline(), offline(), offline()], waitForConnection })
+    sync.dispatch([claim("pizza", alex.id, 1)])
+    await vi.waitFor(() => expect(sync.getSnapshot().offline).toBe(true))
+    expect(sync.getSnapshot().pendingCount).toBe(1)
+    expect(portionsOf(sync.getSnapshot().receipt, 0)).toEqual([{ personId: alex.id, portions: 1 }])
+    for (let i = 0; i < 6; i++) {
+      await vi.waitFor(() => expect(waits.length).toBe(i + 1))
+      reconnect()
+    }
+    await sync.flush()
+    expect(onError).not.toHaveBeenCalled()
+    expect(sync.getSnapshot()).toMatchObject({ pendingCount: 0, offline: false })
+    expect(portionsOf((await repo.get(shared.id))!, 0)).toEqual([{ personId: alex.id, portions: 1 }])
+  })
+
+  it("keeps queued changes on the device and sends them next time the bill opens", async () => {
+    const saved = new Map<string, Op[][]>()
+    const store = { load: (id: string) => saved.get(id) ?? [], save: (id: string, q: Op[][]) => void saved.set(id, q) }
+    const { repo, shared } = await setup()
+    saved.set(shared.id, [[claim("pizza", sam.id, 1)]])
+    const transport: Transport = {
+      applyOps: async (id, ops) => {
+        const result = await repo.applyOps(id, ops, { role: "guest" })
+        if (!result || !result.ok) throw new ApiError("no", 422, "invalid")
+        return { receipt: result.receipt, role: "guest" }
+      },
+      getBill: async (id) => ({ receipt: (await repo.get(id))!, role: "guest" }),
+    }
+    const sync = new BillSync({ transport, access: { shareKey: shared.shareKey }, role: "guest", initial: shared, pendingStore: store, sleep: async () => {} })
+    expect(sync.getSnapshot().pendingCount).toBe(1)
+    await sync.flush()
+    expect(portionsOf((await repo.get(shared.id))!, 0)).toEqual([{ personId: sam.id, portions: 1 }])
+    expect(saved.get(shared.id)).toEqual([])
   })
 
   it("ignores stale updates that arrive out of order", async () => {

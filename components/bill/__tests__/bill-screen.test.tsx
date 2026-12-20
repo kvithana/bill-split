@@ -34,6 +34,7 @@ function Harness({ initial, role = "owner", me: initialMe = alex, isShared = fal
     isShared,
     isLive: isShared,
     pendingCount: 0,
+    offline: false,
     dispatch,
     share: async () => "sharekey1234567890abcd",
     resetShareLink: async () => "newkey1234567890abcdef",

@@ -14,6 +14,9 @@ import { ApiError, type Access, type BillPayload } from "./api"
  * change is rolled back, the reason is reported, and the bill is refreshed. Updates from
  * other people (realtime or refetch) replace `confirmed` and pending changes are replayed
  * on top, so nobody's in-flight edit flickers away.
+ *
+ * Offline, changes wait instead of failing: the queue is kept on the device (so leaving the
+ * bill or reloading doesn't lose it) and is sent once there's a connection again.
  */
 
 export type Transport = {
@@ -25,11 +28,59 @@ export type SyncSnapshot = {
   receipt: Receipt
   role: Role
   pendingCount: number
+  /** Changes are waiting for a connection. */
+  offline: boolean
 }
 
 export type DispatchResult = { ok: true } | { ok: false; error: string; code: string }
 
 type Pending = { ops: Op[]; attempts: number }
+
+/** Where queued changes are kept between visits. */
+export type PendingStore = {
+  load(billId: string): Op[][]
+  save(billId: string, queue: Op[][]): void
+}
+
+const PENDING_KEY = (id: string) => `split-pending:${id}`
+
+/** localStorage, where there is one; nothing otherwise. */
+export const localPendingStore: PendingStore = {
+  load(billId) {
+    try {
+      const raw = globalThis.localStorage?.getItem(PENDING_KEY(billId))
+      const parsed = raw ? (JSON.parse(raw) as unknown) : []
+      return Array.isArray(parsed) ? (parsed.filter(Array.isArray) as Op[][]) : []
+    } catch {
+      return []
+    }
+  },
+  save(billId, queue) {
+    try {
+      if (queue.length === 0) globalThis.localStorage?.removeItem(PENDING_KEY(billId))
+      else globalThis.localStorage?.setItem(PENDING_KEY(billId), JSON.stringify(queue))
+    } catch {
+      // Storage full or unavailable: the queue still lives in memory.
+    }
+  },
+}
+
+/** Resolves when the device is back online, or after a while to try again anyway. */
+export function waitForConnection(maxMs = 20_000): Promise<void> {
+  if (typeof window === "undefined") return new Promise((resolve) => setTimeout(resolve, maxMs))
+  return new Promise((resolve) => {
+    const done = () => {
+      window.removeEventListener("online", done)
+      document.removeEventListener("visibilitychange", onVisible)
+      clearTimeout(timer)
+      resolve()
+    }
+    const onVisible = () => document.visibilityState === "visible" && navigator.onLine && done()
+    const timer = setTimeout(done, maxMs)
+    window.addEventListener("online", done)
+    document.addEventListener("visibilitychange", onVisible)
+  })
+}
 
 export type BillSyncOptions = {
   transport: Transport
@@ -41,6 +92,10 @@ export type BillSyncOptions = {
   now?: () => string
   sleep?: (ms: number) => Promise<void>
   maxAttempts?: number
+  /** Waits for a connection after an offline failure. */
+  waitForConnection?: () => Promise<void>
+  /** Keeps queued changes between visits; the device's localStorage by default. */
+  pendingStore?: PendingStore
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -53,11 +108,19 @@ export class BillSync {
   private listeners = new Set<() => void>()
   private running: Promise<void> | null = null
   private disposed = false
+  private waiting = false
 
   constructor(private readonly options: BillSyncOptions) {
     this.confirmed = options.initial
     this.role = options.role
+    // Changes made last time that never reached the server
+    this.pending = this.store.load(options.initial.id).map((ops) => ({ ops, attempts: 0 }))
     this.snapshot = this.buildSnapshot()
+    if (this.pending.length > 0) void this.drain()
+  }
+
+  private get store(): PendingStore {
+    return this.options.pendingStore ?? localPendingStore
   }
 
   get id(): string {
@@ -127,10 +190,11 @@ export class BillSync {
       // the server will reject it and we'll report why.
       if (result.ok) view = result.receipt
     }
-    return { receipt: view, role: this.role, pendingCount: this.pending.length }
+    return { receipt: view, role: this.role, pendingCount: this.pending.length, offline: this.waiting }
   }
 
   private publish() {
+    this.store.save(this.confirmed.id, this.pending.map((p) => p.ops))
     if (this.disposed) return
     this.snapshot = this.buildSnapshot()
     for (const listener of this.listeners) listener()
@@ -165,6 +229,16 @@ export class BillSync {
       } catch (error) {
         const apiError =
           error instanceof ApiError ? error : new ApiError("Couldn't save that change.", 0, "unknown")
+        if (apiError.code === "offline") {
+          // No connection: keep the change and wait, however long it takes.
+          this.waiting = true
+          this.publish()
+          await (this.options.waitForConnection ?? waitForConnection)()
+          this.waiting = false
+          entry.attempts = 0
+          this.publish()
+          continue
+        }
         entry.attempts++
         if (apiError.isTransient && entry.attempts < maxAttempts) {
           await sleep(300 * 2 ** (entry.attempts - 1))

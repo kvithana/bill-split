@@ -29,6 +29,8 @@ export type UseBill =
       isShared: boolean
       isLive: boolean
       pendingCount: number
+      /** Changes are waiting for a connection. */
+      offline: boolean
       dispatch: (...ops: Op[]) => DispatchResult
       /** Make sure the bill is in the cloud; returns its share key. */
       share: () => Promise<string>
@@ -226,6 +228,7 @@ export function useBill(source: BillSource, options: { onError?: (message: strin
         isShared: false,
         isLive: false,
         pendingCount: 0,
+        offline: false,
         dispatch: localDispatch,
         share,
         resetShareLink,
@@ -240,6 +243,7 @@ export function useBill(source: BillSource, options: { onError?: (message: strin
         isShared: true,
         isLive,
         pendingCount: snapshot.pendingCount,
+        offline: snapshot.offline,
         dispatch: syncDispatch,
         share,
         resetShareLink,

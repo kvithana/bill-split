@@ -9,8 +9,9 @@ import { getIp } from "@/hooks/use-ip"
 import { ipHash } from "@/lib/ip-hash"
 import { upload } from "@vercel/blob/client"
 import { AnimatePresence, motion } from "framer-motion"
-import { Camera, CheckCircle, ImageUp, Upload, X } from "lucide-react"
-import { useState, useCallback } from "react"
+import { Camera, CheckCircle, CloudOff, ImageUp, Upload, X } from "lucide-react"
+import { useState, useCallback, useEffect } from "react"
+import { useOnline } from "@/hooks/use-online"
 import { toast } from "@/hooks/use-toast"
 import { useDropzone } from "react-dropzone"
 import { Receipt } from "@/lib/types"
@@ -29,7 +30,8 @@ function startWithMe(receipt: Receipt): Receipt {
 
 type ImportState = "initial" | "uploading" | "analyzing" | "done" | "error"
 
-export default function ReceiptImport({ onDone }: { onDone: (id: string) => void }) {
+export default function ReceiptImport({ onDone, initialFile }: { onDone: (id: string) => void; initialFile?: File | null }) {
+  const online = useOnline()
   const [importState, setImportState] = useState<ImportState>("initial")
   const [previewImage, setPreviewImage] = useState<string | null>(null)
   const receipts = useReceiptStore((state) => state.receipts)
@@ -80,6 +82,14 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
     },
     [analyse, putReceipt, onDone]
   )
+
+  // A photo shared to the app from another one: scan it straight away
+  const [sharedHandled, setSharedHandled] = useState(false)
+  useEffect(() => {
+    if (!initialFile || sharedHandled) return
+    setSharedHandled(true)
+    void handleFile(initialFile)
+  }, [initialFile, sharedHandled, handleFile])
 
   const onDrop = useCallback(
     (acceptedFiles: File[]) => {
@@ -216,13 +226,18 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
               <p className="mt-4 font-display text-lg font-bold">{isDragActive ? "Drop it here" : "Add the receipt"}</p>
               <p className="mt-1 max-w-[30ch] text-sm text-subtle">A clear, flat photo works best. You can fix anything we misread.</p>
               <div className="mt-6 flex w-full max-w-xs flex-col gap-2">
-                <Button size="lg" type="button" onClick={handleCameraClick}>
+                <Button size="lg" type="button" onClick={handleCameraClick} disabled={!online}>
                   <Camera /> Take a photo
                 </Button>
-                <Button size="lg" variant="outline" type="button" onClick={handleBrowseClick}>
+                <Button size="lg" variant="outline" type="button" onClick={handleBrowseClick} disabled={!online}>
                   <Upload /> Choose a photo
                 </Button>
               </div>
+              {!online && (
+                <p className="mt-4 flex max-w-[30ch] items-start gap-2 text-left text-sm text-subtle">
+                  <CloudOff className="mt-0.5 h-4 w-4 shrink-0" /> You&apos;re offline. Reading a receipt needs a connection; the demo bill works offline.
+                </p>
+              )}
             </div>
           </motion.div>
         )}

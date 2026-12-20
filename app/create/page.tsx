@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect, useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { ArrowLeft } from "lucide-react"
@@ -7,8 +8,32 @@ import ReceiptImport from "@/components/receipt-upload"
 import { StyledErrorBoundary } from "@/components/styled-error-boundary"
 import { Rule } from "@/components/bill/primitives"
 
+/** A photo shared to the app (see app/sw.ts), taken once so a reload doesn't scan it again. */
+async function takeSharedPhoto(): Promise<File | null> {
+  if (typeof caches === "undefined") return null
+  try {
+    const cache = await caches.open("shared-receipt")
+    const response = await cache.match("/shared-receipt")
+    if (!response) return null
+    await cache.delete("/shared-receipt")
+    const blob = await response.blob()
+    const name = decodeURIComponent(response.headers.get("X-File-Name") ?? "receipt.jpg")
+    return new File([blob], name, { type: blob.type || "image/jpeg" })
+  } catch {
+    return null
+  }
+}
+
 export default function CreatePage() {
   const router = useRouter()
+  const [shared, setShared] = useState<File | null>(null)
+  useEffect(() => {
+    if (!new URLSearchParams(window.location.search).has("shared")) return
+    void takeSharedPhoto().then((file) => {
+      setShared(file)
+      window.history.replaceState(null, "", "/create")
+    })
+  }, [])
   return (
     <StyledErrorBoundary>
       <div className="min-h-dvh bg-counter px-3 pb-10">
@@ -26,7 +51,7 @@ export default function CreatePage() {
                 <p className="mx-auto mt-3 max-w-[32ch] text-[15px]">Add a photo of the receipt. We&apos;ll read the items and prices for you.</p>
               </header>
               <Rule className="my-6" />
-              <ReceiptImport onDone={(id) => router.replace("/view?id=" + id + "&s=1")} />
+              <ReceiptImport initialFile={shared} onDone={(id) => router.replace("/view?id=" + id + "&s=1")} />
             </div>
           </div>
         </div>

@@ -60,20 +60,7 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
 
   const split = useMemo(() => (bill.status === "ready" ? computeSplit(bill.receipt) : null), [bill])
 
-  if (bill.status === "loading") {
-    return (
-      <div className="min-h-dvh bg-counter px-3 pt-20" aria-busy>
-        <div className="paper-shadow mx-auto max-w-[460px] animate-print-in">
-          <div className="paper torn-both flex flex-col items-center gap-4 px-5 py-14">
-            <div className="h-3 w-48 animate-print-line bg-[repeating-linear-gradient(90deg,rgb(var(--ink))_0_5px,transparent_5px_7px)]" />
-            <p className="caps flex items-center gap-2 text-[13px] font-semibold">
-              <Loader2 className="h-4 w-4 animate-spin" /> Loading bill…
-            </p>
-          </div>
-        </div>
-      </div>
-    )
-  }
+  if (bill.status === "loading") return <BillLoading />
 
   if (bill.status === "missing") {
     return (
@@ -114,4 +101,20 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
   }
 
   return <BillScreen bill={bill} me={me} onSetMe={setMe} notify={notify} />
+}
+
+/** While a bill loads: a slip with one line printing. */
+export function BillLoading() {
+  return (
+    <div className="min-h-dvh bg-counter px-3 pt-20" aria-busy>
+      <div className="paper-shadow mx-auto max-w-[460px] animate-print-in">
+        <div className="paper torn-both flex flex-col items-center gap-4 px-5 py-14">
+          <div className="h-3 w-48 animate-print-line bg-[repeating-linear-gradient(90deg,rgb(var(--ink))_0_5px,transparent_5px_7px)]" />
+          <p className="caps flex items-center gap-2 text-[13px] font-semibold">
+            <Loader2 className="h-4 w-4 animate-spin" /> Loading bill…
+          </p>
+        </div>
+      </div>
+    </div>
+  )
 }

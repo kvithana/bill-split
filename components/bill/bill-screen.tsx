@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { motion } from "framer-motion"
-import { ArrowLeft, Check, ChevronRight, ImageIcon, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
+import { ArrowLeft, Check, ChevronRight, CloudOff, ImageIcon, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
 import type { Person, ReceiptLineItem } from "@/lib/types"
 import type { Op } from "@/lib/split/ops"
 import type { UseBill } from "@/hooks/use-bill"
@@ -25,6 +25,7 @@ import { Button } from "@/components/ui/button"
 import { PersonDialog } from "./person-dialog"
 import { EditItems } from "./edit-items"
 import { LeaveLink, LeaveProvider, PrintedPaper } from "@/components/paper-motion"
+import { useOnline } from "@/hooks/use-online"
 
 export type ReadyBill = Extract<UseBill, { status: "ready" }>
 
@@ -33,7 +34,10 @@ export type Notify = (message: string, tone?: "error" | "info", undo?: () => voi
 type Tab = "items" | "summary" | "edit"
 
 function SyncStatus({ bill }: { bill: ReadyBill }) {
-  const [icon, label] = bill.receipt.isSettled
+  const online = useOnline()
+  const [icon, label] = bill.isShared && (bill.offline || !online)
+    ? [<CloudOff key="i" className="h-3.5 w-3.5" />, bill.pendingCount > 0 ? `Offline · ${bill.pendingCount} to send` : "Offline"]
+    : bill.receipt.isSettled
     ? [<Lock key="i" className="h-3.5 w-3.5" />, "Finalised"]
     : !bill.isShared
       ? [<Smartphone key="i" className="h-3.5 w-3.5" />, "Not shared"]
