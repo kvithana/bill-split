@@ -1,7 +1,7 @@
 "use client"
 
-import { useState } from "react"
-import { ArrowRight } from "lucide-react"
+import { useState, type ReactNode } from "react"
+import { ArrowRight, Plus } from "lucide-react"
 import type { Person, Receipt } from "@/lib/types"
 import type { SplitResult } from "@/lib/split/engine"
 import { makeMoney } from "@/lib/currency"
@@ -9,6 +9,7 @@ import { findPersonByName } from "@/lib/split/normalize"
 import { Button } from "@/components/ui/button"
 import { PersonTag, Rule, signatureClass } from "./primitives"
 import { cn } from "@/lib/utils"
+import { LeaveProvider, PrintedPaper, useLeave } from "@/components/paper-motion"
 
 /**
  * "Who are you?" for someone opening a shared link: one question on one screen. Picking a
@@ -34,15 +35,21 @@ export function JoinScreen({
 }) {
   const remembered = nameHint ? findPersonByName(receipt.people, nameHint) : undefined
   const suggested = receipt.people.find((p) => p.id === suggestedId) ?? remembered
+  const sorted = [...receipt.people].sort((a, b) => a.name.localeCompare(b.name))
+  const hasPeople = sorted.length > 0
+  // The name field shows straight away only when there's nobody to pick, or this device has a name the bill doesn't.
+  const [adding, setAdding] = useState(!hasPeople || Boolean(nameHint && !remembered && !suggested))
   const [name, setName] = useState(suggested ? "" : (nameHint ?? ""))
   const [error, setError] = useState<string | null>(null)
+  const [picked, setPicked] = useState<string | null>(null)
   const existing = findPersonByName(receipt.people, name)
-  const sorted = [...receipt.people].sort((a, b) => a.name.localeCompare(b.name))
-  const totalFor = (id: string) => split.people.find((p) => p.personId === id)?.totalInCents ?? 0
   const money = makeMoney(receipt, split)
-  const venue = receipt.metadata.businessName || receipt.billName || "A bill"
   const payer = receipt.people.find((p) => p.id === receipt.metadata.paidBy)
-  const hasPeople = sorted.length > 0
+  const named = receipt.metadata.businessName || receipt.billName
+  const title = named || (payer ? `${payer.name}'s bill` : "The bill")
+  const date = receipt.metadata.dateAsISOString ? new Date(receipt.metadata.dateAsISOString) : null
+  const dateText = date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) : null
+  const itemCount = receipt.lineItems.length
 
   const submit = () => {
     const trimmed = name.trim()
@@ -56,87 +63,91 @@ export function JoinScreen({
   }
 
   return (
-    <div className="min-h-dvh bg-counter px-3 pb-12 pt-[max(1.5rem,env(safe-area-inset-top))]">
-      <div className="paper-shadow mx-auto max-w-[460px] animate-receipt-in">
-        <div className="paper torn-both">
-          <header className="px-5 pb-5 pt-9 text-center">
-            <p className="caps text-[13px] text-subtle">You&apos;re invited to split</p>
-            <h1 className="mt-2 break-words text-[30px] font-bold uppercase leading-[1.1] tracking-[0.03em]">{venue}</h1>
-            {receipt.billName && receipt.metadata.businessName && <p className="mt-1.5 text-[15px]">{receipt.billName}</p>}
-          </header>
-          <Rule className="mx-5" />
-          <dl className="space-y-1 px-5 py-4 text-[15px]">
-            {payer && (
-              <div className="flex items-center">
-                <dt className="caps text-[13px] font-semibold">Paid by</dt>
-                <span className="leader" aria-hidden />
-                <dd>
-                  <PersonTag people={receipt.people} personId={payer.id} />
-                </dd>
-              </div>
-            )}
-            <div className="flex items-baseline pt-1">
-              <dt className="text-lg font-bold uppercase tracking-[0.06em]">Total</dt>
-              <span className="leader" aria-hidden />
-              <dd className="text-xl font-bold tabular-nums">{money.bill(split.totalInCents)}</dd>
-            </div>
-          </dl>
-          <Rule double className="mx-5" />
+    <LeaveProvider>
+      <JoinSlip>
+        <header className="px-5 pb-5 pt-9 text-center">
+          <p className="caps text-[13px] text-subtle">{payer && named ? `${payer.name} paid for` : "You're invited to split"}</p>
+          <h1 className="mt-2 break-words text-[30px] font-bold uppercase leading-[1.1] tracking-[0.03em]">{title}</h1>
+          {receipt.billName && receipt.metadata.businessName && <p className="mt-1.5 text-[15px]">{receipt.billName}</p>}
+          <p className="mt-2 text-sm uppercase text-subtle tabular-nums">
+            {[dateText, itemCount > 0 && `${itemCount} ${itemCount === 1 ? "item" : "items"}`, money.bill(split.totalInCents)].filter(Boolean).join("  ·  ")}
+          </p>
+        </header>
+        <Rule className="mx-5" />
 
-          <ol className="space-y-0.5 px-5 pt-5 text-[15px] text-subtle" aria-label="How it works">
-            {["Find your name", "Tick what you had", payer ? `Pay ${payer.name} back` : "See what you owe"].map((step, i) => (
-              <li key={step} className="flex gap-3">
-                <span className="w-4 shrink-0 tabular-nums">{i + 1}</span>
-                <span>{step}</span>
-              </li>
-            ))}
-          </ol>
+        <main className="px-5 pb-10 pt-7">
+          {suggested && (
+            <Picker onPick={() => onPick(suggested)}>
+              {(pick) => (
+                <div className="mb-8">
+                  <Button size="lg" className="h-14 w-full justify-between" onClick={pick}>
+                    <span className="truncate">Continue as {suggested.name}</span>
+                    <ArrowRight />
+                  </Button>
+                </div>
+              )}
+            </Picker>
+          )}
 
-          <main className="px-5 pb-10 pt-6">
-            {suggested && (
-              <div className="mb-8">
-                <Button size="lg" className="h-14 w-full justify-between" onClick={() => onPick(suggested)}>
-                  <span className="truncate">Continue as {suggested.name}</span>
-                  <ArrowRight />
-                </Button>
-                <p className="mt-2 text-center text-[13px] text-subtle">Not {suggested.name}? Pick your name below.</p>
-              </div>
-            )}
-
-            {hasPeople && (
-              <section className="mb-9">
-                <h2 className="caps text-[13px] font-bold">Tap your name</h2>
-                <ul className="mt-1">
-                  {sorted.map((person) => {
-                    const total = totalFor(person.id)
-                    return (
-                      <li key={person.id}>
-                        <button type="button" onClick={() => onPick(person)} className="group flex min-h-[56px] w-full items-center gap-3 py-2 text-left">
-                          <PersonTag people={receipt.people} personId={person.id} className="h-8 px-2.5 text-[15px] transition-transform group-active:scale-95" />
-                          <span className="leader" aria-hidden />
-                          <span className={cn("text-[15px] tabular-nums", total === 0 && "text-subtle")}>{total === 0 ? "nothing yet" : money.share(person.id, total)}</span>
-                          <ArrowRight className="h-4 w-4 shrink-0 text-subtle transition-transform group-hover:translate-x-0.5" />
+          {hasPeople && (
+            <section aria-labelledby="join-question">
+              <h2 id="join-question" className="text-[22px] font-bold leading-tight">
+                {suggested ? `Not ${suggested.name}?` : "Which one are you?"}
+              </h2>
+              <p className="mt-1 text-[15px] text-subtle">Tap your name, then tick what you had.</p>
+              <ul className="mt-5 flex flex-wrap gap-2.5">
+                {sorted.map((person) => (
+                  <li key={person.id}>
+                    <Picker onPick={() => onPick(person)}>
+                      {(pick) => (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPicked(person.id)
+                            pick()
+                          }}
+                          className={cn(
+                            "block transition-[opacity,transform] duration-200 active:scale-95",
+                            picked && picked !== person.id && "opacity-25",
+                            picked === person.id && "scale-110"
+                          )}
+                        >
+                          <PersonTag people={receipt.people} personId={person.id} className="h-11 px-3.5 text-[17px]" />
                         </button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            )}
+                      )}
+                    </Picker>
+                  </li>
+                ))}
+                {!adding && (
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => setAdding(true)}
+                      className="flex h-11 items-center gap-1.5 border-2 border-dashed border-ink/35 px-3.5 text-[15px] text-subtle transition-colors hover:border-ink hover:text-ink"
+                    >
+                      <Plus className="h-4 w-4" /> Not on the list
+                    </button>
+                  </li>
+                )}
+              </ul>
+            </section>
+          )}
 
+          {adding && (
             <form
+              className={cn(hasPeople && "mt-8 animate-print-panel")}
               onSubmit={(e) => {
                 e.preventDefault()
                 submit()
               }}
             >
               <label htmlFor="join-name" className="caps text-[13px] font-bold">
-                {hasPeople ? "Not on the list? Add your name" : "What's your name?"}
+                {hasPeople ? "Your name" : "What's your name?"}
               </label>
               <div className="mt-2 flex items-end gap-3">
                 <input
                   id="join-name"
-                  autoFocus={!suggested && !hasPeople}
+                  autoFocus={hasPeople}
                   autoComplete="given-name"
                   enterKeyHint="go"
                   maxLength={60}
@@ -165,15 +176,33 @@ export function JoinScreen({
                 </p>
               )}
             </form>
+          )}
 
-            {onSkip && (
-              <Button variant="ghost" className="mt-8 w-full text-subtle" onClick={onSkip}>
+          {onSkip && (
+            <div className="mt-10 text-center">
+              <button type="button" onClick={onSkip} className="h-11 text-[15px] text-subtle underline underline-offset-4">
                 Just looking
-              </Button>
-            )}
-          </main>
-        </div>
-      </div>
+              </button>
+            </div>
+          )}
+        </main>
+      </JoinSlip>
+    </LeaveProvider>
+  )
+}
+
+function JoinSlip({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-dvh overflow-clip bg-counter px-3 pb-12 pt-[max(1.5rem,env(safe-area-inset-top))]">
+      <PrintedPaper className="mx-auto max-w-[460px]">
+        <div className="paper torn-both">{children}</div>
+      </PrintedPaper>
     </div>
   )
+}
+
+/** Picking a name lets the slip drop away before the bill prints. */
+function Picker({ onPick, children }: { onPick: () => void; children: (pick: () => void) => ReactNode }) {
+  const leave = useLeave()
+  return <>{children(() => leave(onPick))}</>
 }

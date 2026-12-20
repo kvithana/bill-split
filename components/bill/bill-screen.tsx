@@ -2,8 +2,7 @@
 
 import { useMemo, useState } from "react"
 import { motion } from "framer-motion"
-import Link from "next/link"
-import { ArrowLeft, Check, ChevronRight, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
+import { ArrowLeft, Check, ChevronRight, ImageIcon, Loader2, Lock, Plus, Share2, Smartphone } from "lucide-react"
 import type { Person, ReceiptLineItem } from "@/lib/types"
 import type { Op } from "@/lib/split/ops"
 import type { UseBill } from "@/hooks/use-bill"
@@ -17,13 +16,14 @@ import { generateId } from "@/lib/id"
 import { shareUrl } from "@/lib/client/api"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import { cn } from "@/lib/utils"
-import { Barcode, fieldClass, Hand, PersonTag, Rule, Stamp } from "./primitives"
+import { Barcode, fieldClass, Hand, PersonTag, Rule, Sheet, Stamp } from "./primitives"
 import { ItemList } from "./item-list"
 import { SummaryPanel } from "./summary-panel"
 import { SplitEditor } from "./split-editor"
 import { ShareSheet } from "./share-sheet"
 import { PersonDialog } from "./person-dialog"
 import { EditItems } from "./edit-items"
+import { LeaveLink, LeaveProvider, PrintedPaper } from "@/components/paper-motion"
 
 export type ReadyBill = Extract<UseBill, { status: "ready" }>
 
@@ -72,15 +72,12 @@ export function BillScreen({
   const locked = Boolean(receipt.isSettled)
   const meId = me?.id ?? null
 
-  const [tab, setTabState] = useState<Tab>("items")
-  const [tabDirection, setTabDirection] = useState<"left" | "right">("right")
-  const tabOrder: Tab[] = ["items", "summary", "edit"]
-  const setTab = (next: Tab) => {
-    setTabDirection(tabOrder.indexOf(next) >= tabOrder.indexOf(tab) ? "right" : "left")
-    setTabState(next)
-  }
+  const [tab, setTab] = useState<Tab>("items")
   const [editing, setEditing] = useState<string | null>(null)
   const [sharing, setSharing] = useState(false)
+  const [showPhoto, setShowPhoto] = useState(false)
+  // The demo bill has a placeholder, not a photo
+  const hasPhoto = Boolean(receipt.imageUrl) && !receipt.imageUrl.includes("placehold.co")
   const [personId, setPersonId] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState("")
@@ -130,13 +127,14 @@ export function BillScreen({
 
   return (
     <MoneyProvider money={money}>
-    <div className={cn("min-h-dvh bg-counter", showShareBar ? "pb-[calc(96px+env(safe-area-inset-bottom))]" : "pb-10")}>
-      <div className="mx-auto max-w-[460px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
+    <div className={cn("min-h-dvh overflow-clip bg-counter", showShareBar ? "pb-[calc(96px+env(safe-area-inset-bottom))]" : "pb-10")}>
+      <LeaveProvider>
+      <div className="stack-base mx-auto max-w-[460px] px-3 pt-[max(0.5rem,env(safe-area-inset-top))]">
         {/* On the counter, above the receipt */}
         <div className="grid h-14 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-          <Link href="/" aria-label="All bills" className="paper flex h-11 w-11 items-center justify-center shadow-sm transition-transform active:translate-y-px">
+          <LeaveLink href="/" aria-label="All bills" className="paper flex h-11 w-11 items-center justify-center shadow-sm transition-transform active:translate-y-px">
             <ArrowLeft className="h-5 w-5" />
-          </Link>
+          </LeaveLink>
           <SyncStatus bill={bill} />
           {isOwner || receipt.shareKey ? (
             <button
@@ -152,7 +150,7 @@ export function BillScreen({
           )}
         </div>
 
-        <div className="paper-shadow mt-2 animate-receipt-in">
+        <PrintedPaper className="mt-2">
           <article className="paper torn-both relative">
             {/* Till header */}
             <header className="relative px-5 pb-5 pt-8 text-center">
@@ -161,6 +159,15 @@ export function BillScreen({
               <p className="mt-1 text-sm uppercase text-subtle">
                 {[dateText, `No. ${receipt.id.slice(0, 6)}`].filter(Boolean).join("  ·  ")}
               </p>
+              {hasPhoto && (
+                <button
+                  type="button"
+                  onClick={() => setShowPhoto(true)}
+                  className="caps mt-1 inline-flex h-9 items-center gap-1.5 text-[13px] text-subtle underline decoration-dotted underline-offset-4 hover:text-ink"
+                >
+                  <ImageIcon className="h-3.5 w-3.5" /> Original receipt
+                </button>
+              )}
               {locked && (
                 <Stamp rotate={10} className="absolute right-3 top-6 text-base">
                   Final
@@ -254,7 +261,7 @@ export function BillScreen({
             <main
               role="tabpanel"
               key={tab}
-              className={cn("animate-in fade-in-0 duration-200 ease-out", tabDirection === "right" ? "slide-in-from-right-4" : "slide-in-from-left-4")}
+              className="animate-print-panel"
             >
               {tab === "items" && (
                 <>
@@ -297,8 +304,9 @@ export function BillScreen({
               <p className="caps mt-4 text-[13px] font-semibold">Thank you · Come again</p>
             </footer>
           </article>
-        </div>
+        </PrintedPaper>
       </div>
+      </LeaveProvider>
 
       {/* Your share: a torn-off stub, always in reach while claiming */}
       {showShareBar && me && (
@@ -352,6 +360,18 @@ export function BillScreen({
             onReset={bill.resetShareLink}
             onError={(message) => notify(message, "error")}
           />
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={showPhoto} onOpenChange={setShowPhoto}>
+        <DialogContent>
+          <DialogTitle className="sr-only">Original receipt</DialogTitle>
+          <Sheet title="Original receipt" subtitle={`Scanned ${new Date(receipt.createdAt).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" })}`}>
+            <a href={receipt.imageUrl} target="_blank" rel="noreferrer" className="mt-4 block bg-ink/5">
+              <img src={receipt.imageUrl} alt="The receipt as photographed" className="mx-auto max-h-[68dvh] w-auto object-contain" />
+            </a>
+            <p className="mt-3 text-center text-[13px] text-subtle">Tap the photo to open it full size.</p>
+          </Sheet>
         </DialogContent>
       </Dialog>
 

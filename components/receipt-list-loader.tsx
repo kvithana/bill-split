@@ -7,6 +7,7 @@ import type { Receipt } from "@/lib/types"
 import { useReceiptStore, useStoreHydrated } from "@/data/state"
 import { getDeviceId } from "@/lib/device-id"
 import Summary from "./summary"
+import { useLeave } from "@/components/paper-motion"
 
 /** Where a bill opens: bills you started open by id; bills you joined open by their link. */
 export function billHref(receipt: Receipt, deviceId: string | undefined): string {
@@ -16,6 +17,7 @@ export function billHref(receipt: Receipt, deviceId: string | undefined): string
 
 export function ReceiptListLoader() {
   const router = useRouter()
+  const leave = useLeave()
   const hydrated = useStoreHydrated()
   const receipts = useReceiptStore((state) => state.receipts)
   const removeReceipt = useReceiptStore((state) => state.removeReceipt)
@@ -45,7 +47,7 @@ export function ReceiptListLoader() {
               receipt={receipt}
               isOwner={!receipt.isShared || receipt.ownerId === deviceId}
               onDelete={() => removeReceipt(receipt.id)}
-              onClick={() => router.push(billHref(receipt, deviceId))}
+              onClick={() => leave(() => router.push(billHref(receipt, deviceId)))}
             />
           ))}
         </AnimatePresence>

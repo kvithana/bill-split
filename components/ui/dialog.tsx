@@ -41,6 +41,8 @@ const DialogContent = React.forwardRef<
     <DialogPrimitive.Content
       ref={ref}
       onOpenAutoFocus={(event) => {
+        // The page behind shrinks back around what's on screen, not the top of the page.
+        document.documentElement.style.setProperty("--stack-origin", `${window.scrollY + window.innerHeight / 2}px`)
         onOpenAutoFocus?.(event)
         if (focusFirstField || event.defaultPrevented) return
         // Focus the sheet itself so screen readers and keyboards land inside it, without a keyboard popping up.
@@ -51,8 +53,8 @@ const DialogContent = React.forwardRef<
       className={cn(
         // Phones: a slip of paper from the bottom edge. Wider screens: a centred slip.
         "paper torn-top fixed inset-x-0 bottom-0 z-50 grid outline-none max-h-[92dvh] w-full gap-4 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-7 duration-200",
-        "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:slide-out-to-bottom-8 data-[state=open]:slide-in-from-bottom-8",
-        "sm:torn-both sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:px-7 sm:pb-9 sm:pt-9 sm:data-[state=closed]:slide-out-to-bottom-0 sm:data-[state=open]:slide-in-from-bottom-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95",
+        "data-[state=open]:animate-sheet-in data-[state=closed]:animate-sheet-out",
+        "sm:torn-both sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-w-md sm:-translate-x-1/2 sm:-translate-y-1/2 sm:px-7 sm:pb-9 sm:pt-9 sm:data-[state=open]:animate-in sm:data-[state=closed]:animate-out sm:data-[state=open]:fade-in-0 sm:data-[state=closed]:fade-out-0 sm:data-[state=closed]:zoom-out-95 sm:data-[state=open]:zoom-in-95",
         className
       )}
       {...props}

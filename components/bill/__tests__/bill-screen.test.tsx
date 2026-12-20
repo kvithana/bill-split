@@ -337,6 +337,21 @@ describe("people", () => {
   })
 })
 
+describe("the original receipt", () => {
+  it("opens the scanned photo from the header", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={{ ...dinner(), imageUrl: "https://storage.example.com/r.jpg" }} />)
+    await user.click(screen.getByRole("button", { name: "Original receipt" }))
+    const dialog = await screen.findByRole("dialog")
+    expect(within(dialog).getByRole("img", { name: /receipt as photographed/ }).getAttribute("src")).toBe("https://storage.example.com/r.jpg")
+  })
+
+  it("has no link when there's no photo", () => {
+    render(<Harness initial={{ ...dinner(), imageUrl: "" }} />)
+    expect(screen.queryByRole("button", { name: "Original receipt" })).toBeNull()
+  })
+})
+
 describe("editing items", () => {
   it("owner adds an item and fixes a price; claims on untouched items survive", async () => {
     const user = userEvent.setup()

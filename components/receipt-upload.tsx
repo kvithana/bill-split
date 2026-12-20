@@ -233,19 +233,21 @@ export default function ReceiptImport({ onDone }: { onDone: (id: string) => void
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="relative min-h-[300px] overflow-hidden"
+            className="min-h-[300px]"
             aria-live="polite"
           >
-            {previewImage && <img src={previewImage} alt="" className="absolute inset-0 h-full w-full object-contain opacity-15 grayscale" />}
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-              <div className="w-56 space-y-2" aria-hidden>
-                {[0, 1, 2].map((i) => (
-                  <div
-                    key={i}
-                    className="h-2.5 animate-print-line bg-[repeating-linear-gradient(90deg,rgb(var(--ink))_0_5px,transparent_5px_7px)]"
-                    style={{ animationDelay: `${i * 300}ms`, width: `${[100, 72, 88][i]}%` }}
-                  />
-                ))}
+            {/* Your photo under the scanner: one line sweeps down it while it's read. */}
+            <div className="flex flex-col items-center pt-2 text-center">
+              <div className="relative w-full max-w-[15rem] overflow-hidden border-2 border-ink/15 bg-ink/[0.03]">
+                {previewImage ? (
+                  <img src={previewImage} alt="" className="block max-h-[260px] w-full object-cover object-top opacity-70 grayscale" />
+                ) : (
+                  <div className="h-[260px]" />
+                )}
+                <div aria-hidden className="absolute inset-x-0 top-0 h-full animate-scan">
+                  <div className="absolute inset-x-0 top-0 h-12 -translate-y-full bg-gradient-to-b from-transparent to-brand-text/15" />
+                  <div className="absolute inset-x-0 top-0 h-0.5 -translate-y-1/2 bg-brand-text shadow-[0_0_12px_rgb(var(--brand-text))]" />
+                </div>
               </div>
               <p className="mt-6 font-display text-lg font-bold">{importState === "uploading" ? "Uploading photo…" : "Reading the receipt…"}</p>
               <p className="mt-1 text-sm text-subtle">{importState === "uploading" ? "This takes a moment." : "Finding items, prices, tax and tip."}</p>

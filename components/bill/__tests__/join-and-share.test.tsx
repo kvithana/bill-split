@@ -25,10 +25,12 @@ describe("JoinScreen", () => {
     return { onPick, onCreate }
   }
 
-  it("lists people with what they owe so far", () => {
+  it("asks which one you are, with everyone as a name to tap and no amounts", () => {
     setup()
-    const samButton = screen.getByRole("button", { name: /Sam/ })
-    expect(samButton.textContent).toContain("$24.00")
+    expect(screen.getByRole("heading", { name: "Which one are you?" })).toBeTruthy()
+    expect(screen.getByRole("button", { name: "Sam" }).textContent).not.toContain("$")
+    // The name field waits until you say you're not on the list, so no keyboard on arrival.
+    expect(screen.queryByLabelText("Your name")).toBeNull()
   })
 
   it("tapping a name picks that person", async () => {
@@ -39,7 +41,8 @@ describe("JoinScreen", () => {
 
   it("typing an existing name continues as them instead of creating a duplicate", async () => {
     const { onPick, onCreate } = setup()
-    await userEvent.type(screen.getByLabelText(/Add your name|your name/), "ALEX")
+    await userEvent.click(screen.getByRole("button", { name: /Not on the list/ }))
+    await userEvent.type(screen.getByLabelText("Your name"), "ALEX")
     expect(screen.getByRole("button", { name: "I'm Alex" })).toBeTruthy()
     await userEvent.click(screen.getByRole("button", { name: "I'm Alex" }))
     expect(onPick).toHaveBeenCalledWith(alex)
@@ -57,7 +60,8 @@ describe("JoinScreen", () => {
     render(
       <JoinScreen receipt={receipt} split={computeSplit(receipt)} onPick={vi.fn()} onCreate={() => ({ ok: false, error: "This bill is finalised." })} />
     )
-    await userEvent.type(screen.getByLabelText(/Add your name|your name/), "Kim{Enter}")
+    await userEvent.click(screen.getByRole("button", { name: /Not on the list/ }))
+    await userEvent.type(screen.getByLabelText("Your name"), "Kim{Enter}")
     expect(screen.getByRole("alert").textContent).toBe("This bill is finalised.")
   })
 

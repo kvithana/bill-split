@@ -63,7 +63,7 @@ export function BillPage({ source, invitedAs }: { source: BillSource; invitedAs?
   if (bill.status === "loading") {
     return (
       <div className="min-h-dvh bg-counter px-3 pt-20" aria-busy>
-        <div className="paper-shadow mx-auto max-w-[460px] animate-receipt-in">
+        <div className="paper-shadow mx-auto max-w-[460px] animate-print-in">
           <div className="paper torn-both flex flex-col items-center gap-4 px-5 py-14">
             <div className="h-3 w-48 animate-print-line bg-[repeating-linear-gradient(90deg,rgb(var(--ink))_0_5px,transparent_5px_7px)]" />
             <p className="caps flex items-center gap-2 text-[13px] font-semibold">

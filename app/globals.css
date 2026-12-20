@@ -81,6 +81,15 @@
 }
 
 @layer components {
+  /* Whatever's under a sheet shrinks back a little, so the sheet reads as a slip laid on top. */
+  .stack-base {
+    transform-origin: 50% var(--stack-origin, 50vh);
+    transition: transform 380ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  body:has([role="dialog"][data-state="open"]) .stack-base {
+    transform: scale(0.95);
+  }
+
   /* Thermal paper: warm off-white with a faint grain. */
   .paper {
     background-color: rgb(var(--page));
