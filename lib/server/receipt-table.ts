@@ -1,3 +1,5 @@
+import { after } from "next/server"
+import { BILL_CHANGED, billChannel } from "@/lib/realtime"
 import { supabase } from "@/lib/supabase/client"
 import type { ReceiptRow } from "@/lib/receipt/row-mapper"
 
@@ -16,6 +18,16 @@ export interface ReceiptTable {
 }
 
 const NOT_FOUND = "PGRST116"
+
+/** Tell open copies of the bill to refetch. The save already succeeded, so failures only get logged. */
+async function announceChange(id: string): Promise<void> {
+  try {
+    const result = await supabase.channel(billChannel(id)).httpSend(BILL_CHANGED, {}, { timeout: 5000 })
+    if (!result.success) console.error("[realtime] broadcast failed:", result.error)
+  } catch (e) {
+    console.error("[realtime] broadcast failed:", e)
+  }
+}
 
 export const supabaseReceiptTable: ReceiptTable = {
   async findById(id) {
@@ -45,7 +57,9 @@ export const supabaseReceiptTable: ReceiptTable = {
       .eq("hash", expectedHash)
       .select("id")
     if (error) throw new Error(`Failed to save bill: ${error.message}`)
-    return (data ?? []).length > 0
+    const saved = (data ?? []).length > 0
+    if (saved) after(() => announceChange(id))
+    return saved
   },
 
   async listByDevice(deviceId) {

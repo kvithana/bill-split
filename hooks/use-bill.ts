@@ -7,7 +7,7 @@ import { api, ApiError, type Access } from "@/lib/client/api"
 import { BillSync, type DispatchResult, type SyncSnapshot } from "@/lib/client/bill-sync"
 import { applyOps, type Op, type Role } from "@/lib/split/ops"
 import { getDeviceId } from "@/lib/device-id"
-import { fromRow, type ReceiptRow } from "@/lib/receipt/row-mapper"
+import { BILL_CHANGED, billChannel } from "@/lib/realtime"
 import { getSupabaseBrowserClient } from "@/lib/supabase/browser-client"
 
 /**
@@ -155,12 +155,8 @@ export function useBill(source: BillSource, options: { onError?: (message: strin
     })()
     if (client) {
       channel = client
-        .channel(`receipt:${sync.id}`)
-        .on(
-          "postgres_changes",
-          { event: "UPDATE", schema: "public", table: "receipts", filter: `id=eq.${sync.id}` },
-          (payload: { new: unknown }) => sync.receive(fromRow(payload.new as ReceiptRow))
-        )
+        .channel(billChannel(sync.id))
+        .on("broadcast", { event: BILL_CHANGED }, () => void sync.refresh())
         .subscribe((status: string) => setIsLive(status === "SUBSCRIBED"))
     }
 

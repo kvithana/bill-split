@@ -31,11 +31,20 @@ CREATE TABLE IF NOT EXISTS receipts (
 CREATE INDEX IF NOT EXISTS idx_receipts_owner_id ON receipts (owner_id);
 CREATE INDEX IF NOT EXISTS idx_receipts_share_key ON receipts (share_key) WHERE share_key IS NOT NULL;
 
--- RLS is disabled: the API routes enforce access with the device id / share key headers.
--- WARNING: browser realtime uses the public anon key, so with RLS off anyone holding that key
--- can read every row through PostgREST. Before relying on share keys for privacy, enable RLS
--- and move realtime to a broadcast channel (or a policy keyed on the share key).
-ALTER TABLE receipts DISABLE ROW LEVEL SECURITY;
+-- Only the server (service role) may touch this table; the API routes check the device id /
+-- share key headers. RLS is on with no policies, so the public browser key gets nothing.
+-- Browsers hear about changes over a broadcast channel (see lib/realtime.ts).
+-- Safe to run again on an existing database.
+ALTER TABLE receipts ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE receipts FROM anon, authenticated;
 
--- Enable Realtime for this table (run once in Supabase dashboard)
--- ALTER PUBLICATION supabase_realtime ADD TABLE receipts;
+-- Older versions streamed rows to browsers through this publication.
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM pg_publication_tables
+    WHERE pubname = 'supabase_realtime' AND schemaname = 'public' AND tablename = 'receipts'
+  ) THEN
+    ALTER PUBLICATION supabase_realtime DROP TABLE receipts;
+  END IF;
+END $$;
