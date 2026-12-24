@@ -9,7 +9,8 @@ import type { DispatchResult } from "@/lib/client/bill-sync"
 import { useMoney } from "./money"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { Hand, Line, PersonTag, Rule, Stamp } from "./primitives"
+import { Hand, Line, PersonTag, Stamp } from "./primitives"
+import { BillTotal } from "./item-list"
 
 /** A few quiet words beside a name, only when there's something to say. */
 function Status({ entry }: { entry: SettlementEntry }) {
@@ -174,10 +175,11 @@ export function SummaryPanel({
         })}
       </ul>
 
+      <BillTotal totalInCents={split.totalInCents} className="mt-3" />
+
       {/* What's come back so far */}
       {payer && owing && (
         <>
-          <Rule className="mt-3" />
           <div className="pt-3 text-[15px]">
             {settlement.isSettled ? (
               <div className="flex justify-center py-2">

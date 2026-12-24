@@ -240,6 +240,16 @@ describe("settling up", () => {
     expect(latest.people.find((p) => p.id === sam.id)!.payment!.amountInCents).toBe(samPaid)
   })
 
+  it("the summary ends with the bill's total, the same as on the items", async () => {
+    const user = userEvent.setup()
+    render(<Harness initial={claimedDinner()} />)
+    const totalOn = () => screen.getByText("Total").nextElementSibling?.textContent
+    const onItems = totalOn()
+    expect(onItems).toMatch(/\d/)
+    await user.click(screen.getByRole("tab", { name: "Summary" }))
+    expect(totalOn()).toBe(onItems)
+  })
+
   it("asks who paid before offering to mark payments", async () => {
     const user = userEvent.setup()
     render(<Harness initial={claimedDinner()} />)

@@ -208,17 +208,25 @@ export function ItemList({
         </>
       )}
 
-      <div className="px-5 pb-5 pt-2">
-        <Rule double />
-        <div className="flex items-baseline justify-between py-3">
-          <span className="text-xl font-bold uppercase tracking-[0.06em]">Total</span>
-          <span className="text-2xl font-bold tabular-nums">{money.bill(split.totalInCents)}</span>
-        </div>
-        {money.home && (
-          <Line className="-mt-2 pb-3 text-[15px] text-subtle" label={<span className="caps text-[13px]">Charged in {money.home.currency}</span>} value={money.owed(split.totalInCents)} />
-        )}
-        <Rule double />
-      </div>
+      <BillTotal totalInCents={split.totalInCents} className="px-5 pb-5 pt-2" />
     </section>
+  )
+}
+
+/** The bill's total between double rules, as printed at the foot of a receipt. */
+export function BillTotal({ totalInCents, className }: { totalInCents: number; className?: string }) {
+  const money = useMoney()
+  return (
+    <div className={className}>
+      <Rule double />
+      <div className="flex items-baseline justify-between py-3">
+        <span className="text-xl font-bold uppercase tracking-[0.06em]">Total</span>
+        <span className="text-2xl font-bold tabular-nums">{money.bill(totalInCents)}</span>
+      </div>
+      {money.home && (
+        <Line className="-mt-2 pb-3 text-[15px] text-subtle" label={<span className="caps text-[13px]">Charged in {money.home.currency}</span>} value={money.owed(totalInCents)} />
+      )}
+      <Rule double />
+    </div>
   )
 }
