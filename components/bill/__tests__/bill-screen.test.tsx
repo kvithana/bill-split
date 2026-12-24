@@ -480,6 +480,11 @@ describe("paying in another currency", () => {
     expect(screen.getAllByText("¥2,000").length).toBeGreaterThan(0)
     // Alex had two thirds of a A$30 bill
     expect(screen.getByText("A$20.00")).toBeTruthy()
+
+    // The summary's total leads with what it cost, like the shares above it
+    await user.click(screen.getByRole("tab", { name: "Summary" }))
+    expect(screen.getByText("Total").nextElementSibling?.textContent).toBe("A$30.00")
+    expect(screen.getByText("On the receipt")).toBeTruthy()
     vi.unstubAllGlobals()
   })
 })

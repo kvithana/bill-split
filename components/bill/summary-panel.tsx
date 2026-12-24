@@ -175,7 +175,7 @@ export function SummaryPanel({
         })}
       </ul>
 
-      <BillTotal totalInCents={split.totalInCents} className="mt-3" />
+      <BillTotal totalInCents={split.totalInCents} homeFirst className="mt-3" />
 
       {/* What's come back so far */}
       {payer && owing && (
